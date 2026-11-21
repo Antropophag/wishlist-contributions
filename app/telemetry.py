@@ -78,13 +78,18 @@ class Inventory:
         success = GaugeMetricFamily('wishlist_inventory_scrape_success', 'Whether authoritative inventory counts were read')
         counts = []
         try:
-            from app.db import normalize
-            with closing(sqlite3.connect(f'file:{self.database}?mode=ro', uri=True, timeout=.2)) as db:
-                db.create_collation('UNICODE_NOCASE', lambda a, b: (normalize(a) > normalize(b)) - (normalize(a) < normalize(b)))
+            from app.db import connect, normalize
+            import psycopg
+            if os.getenv('WISHLIST_DATABASE_URL'):
+                connection = connect(self.database, initialize=False)
+            else:
+                connection = sqlite3.connect(f'file:{self.database}?mode=ro', uri=True, timeout=.2)
+                connection.create_collation('UNICODE_NOCASE', lambda a,b: (normalize(a)>normalize(b))-(normalize(a)<normalize(b)))
+            with closing(connection) as db:
                 for table in ('users','guests','items','item_images','links','reservations'):
                     counts.append((table, db.execute('SELECT COUNT(*) FROM ' + table).fetchone()[0]))
             success.add_metric([], 1)
-        except sqlite3.Error:
+        except (sqlite3.Error, psycopg.Error):
             success.add_metric([], 0)
         yield success
         for table, count in counts if len(counts) == 6 else []:

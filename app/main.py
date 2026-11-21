@@ -19,7 +19,8 @@ from starlette.concurrency import run_in_threadpool
 from starlette.background import BackgroundTask
 
 from app.telemetry import RequestTelemetry, start_metrics, PROVIDER, ingest_browser, accept_browser_batch, operation, measured, TRACER, OPERATIONS
-from app.db import connect, guest
+import psycopg
+from app.db import connect, guest, lookup, normalize, Postgres
 from app.storage import Store
 from app.middleware import RequestBodyLimitMiddleware
 from authlib.integrations.starlette_client import OAuth
@@ -179,6 +180,7 @@ async def friendly_login_errors(request: Request, exc: HTTPException):
     return JSONResponse({"detail": exc.detail}, status_code=exc.status_code, headers=exc.headers)
 
 
+@app.exception_handler(psycopg.OperationalError)
 @app.exception_handler(sqlite3.OperationalError)
 async def database_unavailable(request: Request, exc: sqlite3.OperationalError):
     logger.error("Database operation failed", exc_info=exc)
@@ -270,13 +272,15 @@ async def callback(request: Request, db=Depends(get_db)):
         raise HTTPException(400, "Sign-in provider returned an invalid username")
     def save_identity():
         try:
-            db.execute(
-                """INSERT INTO users(sub, username, display_name, avatar) VALUES (?, ?, ?, ?)
-                   ON CONFLICT(sub) DO UPDATE SET username=excluded.username, display_name=excluded.display_name, avatar=excluded.avatar""",
-                (info["sub"], username, info.get("name") if isinstance(info.get("name"), str) else username, safe_avatar(info.get("picture") or info.get("avatar") or "")),
-            )
+            fields = ['sub','username','display_name','avatar']
+            values = [info['sub'], username, info.get('name') if isinstance(info.get('name'), str) else username, safe_avatar(info.get('picture') or info.get('avatar') or '')]
+            if isinstance(db, Postgres):
+                fields.append('username_key')
+                values.append(normalize(username))
+            db.execute(f"INSERT INTO users({','.join(fields)}) VALUES ({','.join('?' for _ in fields)}) "
+                       + 'ON CONFLICT(sub) DO UPDATE SET ' + ','.join(f'{f}=excluded.{f}' for f in fields[1:]), values)
             db.commit()
-        except sqlite3.IntegrityError:
+        except (sqlite3.IntegrityError, psycopg.IntegrityError):
             db.rollback()
             raise HTTPException(409, "This username already belongs to another account")
     await run_in_threadpool(save_identity)
@@ -299,7 +303,7 @@ def logout(request: Request):
 
 @app.get("/api/wishlists/{username}")
 def wishlist(username: str, request: Request, db=Depends(get_db)):
-    owner = db.execute("SELECT * FROM users WHERE username = ? COLLATE UNICODE_NOCASE", (username,)).fetchone()
+    owner = lookup(db, 'users', username)
     if not owner:
         raise HTTPException(404, "No wishlist")
     viewer = session_user(request, db)
@@ -317,7 +321,7 @@ def wishlist(username: str, request: Request, db=Depends(get_db)):
 
 @app.post("/api/wishlists/{username}/items")
 def add_item(username: str, body: ItemIn, request: Request, db=Depends(get_db)):
-    owner = db.execute("SELECT id FROM users WHERE username = ? COLLATE UNICODE_NOCASE", (username,)).fetchone()
+    owner = lookup(db, 'users', username)
     if not owner:
         raise HTTPException(404, "No wishlist")
     user = require_owner(request, owner["id"], db)
@@ -539,7 +543,7 @@ def release(item_id: int, request: Request, body: NameIn | None = None, db=Depen
     if not db.execute("SELECT id FROM items WHERE id = ?", (item_id,)).fetchone():
         raise HTTPException(404, "Missing item")
     cleaned = " ".join(reservation_name(request, body, db).split())
-    person = db.execute("SELECT id, name FROM guests WHERE name = ? COLLATE UNICODE_NOCASE", (cleaned,)).fetchone()
+    person = lookup(db, 'guests', cleaned)
     current = db.execute("SELECT guest_id FROM reservations WHERE item_id = ?", (item_id,)).fetchone()
     if not person or not current or current["guest_id"] != person["id"]:
         raise HTTPException(403, "Name does not match")

@@ -76,3 +76,7 @@ Safe object keys, явные timeouts/retries, closing response bodies, missing 
 uncapped body read; owner authorization на route всё равно обязательна.
 
 Подробности производных/cache и physical bounds — [images.md](images.md).
+
+### PostgreSQL port, 2026-11-21
+
+Opt in with `WISHLIST_DATABASE_URL`; without it existing SQLite behavior is retained. Provision an empty UTF-8 PostgreSQL database, then run `DATABASE_URL=… python migrations/import_wishlist.py <sqlite-path>` with the URL supplied via a Secret, not in shell history. The importer uses a consistent read transaction and a single target transaction, verifies every row, adds Python NFKC/casefold lookup keys and reseeds identities. A per-database transaction advisory lock serializes app writers, including reserve/release. Rehearsal on a read-only live PVC: all 100 rows matched on isolated PostgreSQL 18. A separate synthetic simultaneous two-guest HTTP reservation returned 200/409. This is not a production switch receipt.

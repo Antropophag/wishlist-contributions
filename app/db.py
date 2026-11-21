@@ -1,4 +1,6 @@
+import os
 import sqlite3
+from app.pg import Postgres
 import unicodedata
 from pathlib import Path
 from app.telemetry import TracedConnection, measured
@@ -10,6 +12,8 @@ def normalize(value: str) -> str:
 
 @measured("db.connect")
 def connect(path: Path, initialize: bool = True) -> sqlite3.Connection:
+    if url := os.getenv("WISHLIST_DATABASE_URL"):
+        return Postgres(url)
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path, check_same_thread=False, factory=TracedConnection)
     db.row_factory = sqlite3.Row
@@ -97,6 +101,15 @@ def guest(db: sqlite3.Connection, name: str) -> sqlite3.Row:
     cleaned = " ".join(name.split())
     if not cleaned:
         raise ValueError("empty name")
-    db.execute("INSERT OR IGNORE INTO guests(name) VALUES (?)", (cleaned,))
-    row = db.execute("SELECT id, name FROM guests WHERE name = ? COLLATE UNICODE_NOCASE", (cleaned,)).fetchone()
-    return row
+    if isinstance(db, Postgres):
+        db.execute("INSERT INTO guests(name, name_key) VALUES (?, ?) ON CONFLICT(name_key) DO NOTHING", (cleaned, normalize(cleaned)))
+    else:
+        db.execute("INSERT OR IGNORE INTO guests(name) VALUES (?)", (cleaned,))
+    return lookup(db, 'guests', cleaned)
+
+
+def lookup(db, table, value):
+    column = {'users': 'username', 'guests': 'name'}[table]
+    if isinstance(db, Postgres):
+        return db.execute(f'SELECT * FROM {table} WHERE {column}_key = ?', (normalize(value),)).fetchone()
+    return db.execute(f'SELECT * FROM {table} WHERE {column} = ? COLLATE UNICODE_NOCASE', (value,)).fetchone()
