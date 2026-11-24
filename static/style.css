@@ -49,6 +49,9 @@ button.danger{color:#a22;margin-left:auto}
 .name-entry button{border:0;padding:5px 12px;color:#555}
 .hint{font:11px/1.5 'Courier New',monospace;color:#666;margin:8px 0}
 .account-link{position:fixed;bottom:12px;right:16px;z-index:5;background:#fff;color:#666;font:13px 'Courier New',monospace;padding:8px;text-decoration:none}
+#home-signin{margin:14px 0 0}
+.home-signin{display:inline-block;color:#333;background:#fff;border:1px solid #777;font:13px 'Courier New',monospace;padding:8px 14px;text-decoration:none}
+.home-signin:hover{background:#f2f2f2}
 .account-link:hover{text-decoration:underline}
 .account-menu{position:fixed;bottom:12px;right:16px;z-index:6;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 .account-options{display:flex;flex-direction:column;align-items:stretch;border:1px solid #ddd;border-radius:8px;background:#fff;padding:6px;box-shadow:0 4px 14px #0001}

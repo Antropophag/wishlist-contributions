@@ -251,10 +251,18 @@ function card(item, index = 0) {
   return node;
 }
 function setAccount(user) {
+  const homeSignIn = $('#home-signin');
   if (!user) {
+    if (!username) {
+      $('#account-slot').replaceChildren();
+      homeSignIn.hidden = false;
+      return;
+    }
+    homeSignIn.hidden = true;
     const link = el('a', 'Sign in', 'account-link'); link.href = '/login';
     $('#account-slot').replaceChildren(link); return;
   }
+  homeSignIn.hidden = true;
   const menu = el('div', null, 'account-menu');
   const options = el('div', null, 'account-options'); options.hidden = true;
   const ownList = el('a', 'My wishlist'); ownList.href = '/' + encodeURIComponent(user.username);
@@ -291,7 +299,10 @@ async function load() {
   accountRequest = fetch('/api/me').then(response => { if (!response.ok) throw new Error(); return response.json(); })
     .then(data => { if (version === loadVersion) setAccount(data.user); return data.user; }).catch(() => undefined);
   if (!username) {
-    $('#empty').hidden = false; $('#empty').textContent = 'Open a list at /username, or sign in.'; return;
+    $('#empty').hidden = false; $('#empty').textContent = 'Open a list at /username, or sign in.';
+    $('#home-signin').hidden = false;
+    if (await accountRequest) $('#home-signin').hidden = true;
+    return;
   }
   try {
     const response = await fetch('/api/wishlists/' + encodeURIComponent(username));

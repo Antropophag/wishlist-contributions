@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wishlist</title>
-<link rel="stylesheet" href="/static/style.css?v=photo-pipeline1">
-<script src="/static/app.js?v=photo-pipeline1" type="module"></script>
+<link rel="stylesheet" href="/static/style.css?v=home-signin1">
+<script src="/static/app.js?v=home-signin1" type="module"></script>
 </head>
 <body>
 <main>
@@ -43,6 +43,7 @@
     <p id="composer-error" role="alert"></p>
   </form>
   <p id="empty" role="status" hidden></p>
+  <p id="home-signin" hidden><a class="home-signin" href="/login">Sign in</a></p>
   <button id="retry" type="button" hidden>Try again</button>
   <section id="items" aria-label="Gifts"></section>
 </main>
@@ -57,6 +58,6 @@
     <p id="name-error" role="alert"></p>
   </form>
 </div>
-<div id="account-slot"><a class="account-link" id="account" href="/login">Sign in</a></div>
+<div id="account-slot"></div>
 </body>
 </html>
