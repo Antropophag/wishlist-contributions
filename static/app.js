@@ -308,7 +308,7 @@ async function load() {
     const response = await fetch('/api/wishlists/' + encodeURIComponent(username));
     if (version !== loadVersion) return;
     if (response.status === 404) {
-      $('#items').replaceChildren(); form.hidden = true;
+      $('#items').replaceChildren(); form.hidden = true; syncEditor();
       $('#empty').hidden = false; $('#empty').textContent = 'This wishlist does not exist yet.'; return;
     }
     if (!response.ok) throw new Error();
@@ -316,7 +316,7 @@ async function load() {
     if (version !== loadVersion) return;
     document.title = data.owner.username + ' / Wishlist';
     $('#owner-name').textContent = data.owner.name || data.owner.username;
-    form.hidden = !data.mine;
+    form.hidden = !data.mine; syncEditor();
     for (const figure of document.querySelectorAll('#items .drawing')) forgetGallery(figure);
     $('#items').replaceChildren(...data.items.map(card));
     if (!data.items.length) {
@@ -478,7 +478,7 @@ function setComposerBusy(busy) {
 }
 $('#cancel-edit').onclick = () => {
   if (composerBusy) return;
-  resetComposer();
+  resetComposer(); closeSheet();
 };
 function openSaveProgress() {
   for (const timer of progressTimers) clearTimeout(timer);
@@ -595,7 +595,7 @@ form.onsubmit = async event => {
     }));
     if (pending.length) { saveStatus('Finishing…'); await saveOrder(); }
     const renderSpan = beginSpan('browser.render', saveSpan.context);
-    updateSavedCard(item); resetComposer(); renderSpan.end(); completeSaveProgress();
+    updateSavedCard(item); resetComposer(); closeSheet(); renderSpan.end(); completeSaveProgress();
   } catch (error) {
     saveFailed = true; controller.abort();
     const stopped = error.name === 'AbortError';
@@ -614,7 +614,7 @@ async function deleteGift(id) {
   try {
     const response = await fetch('/api/items/' + id, {method: 'DELETE'});
     if (!response.ok) throw new Error();
-    if (String(form.dataset.id) === String(id)) resetComposer();
+    if (String(form.dataset.id) === String(id)) { resetComposer(); closeSheet(); }
     showNotice(''); await load();
   } catch { showNotice('Could not delete the gift. Please try again.'); }
   finally { setComposerBusy(false); }
@@ -725,7 +725,31 @@ function startEdit(item) {
   composerPhotos = (item.photos || []).map(photo => ({...photo, persisted: true})); renderPhotos();
   $('#cancel-edit').hidden = false; $('#delete-item').hidden = false;
   form.querySelector('[type=submit]').textContent = 'Save';
-  resizeComposerText();
+  openSheet('Edit gift'); resizeComposerText();
   form.scrollIntoView({block: 'start'}); field('title').focus({preventScroll: true});
 }
+const sheet = $('#editor-sheet'), launcher = $('#open-editor'), phone = matchMedia('(max-width:600px)');
+const progress = $('#save-progress');
+function closeSheet() {
+  if (sheet.open) sheet.close();
+  document.body.append(progress);
+}
+function syncEditor() {
+  const mobile = phone.matches && !form.hidden;
+  launcher.hidden = !mobile;
+  if (mobile) { if (form.parentElement !== sheet) sheet.append(form); }
+  else { closeSheet(); $('#empty').before(form); }
+}
+function openSheet(title) {
+  if (!phone.matches || form.hidden) return;
+  $('#sheet-title').textContent = title;
+  sheet.append(progress); if (!sheet.open) sheet.showModal();
+  sheet.scrollTop = 0; resizeComposerText();
+}
+function dismissSheet() { if (!composerBusy) { resetComposer(); closeSheet(); } }
+launcher.onclick = () => openSheet(form.dataset.id ? 'Edit gift' : 'Add gift');
+$('#close-sheet').onclick = dismissSheet;
+sheet.oncancel = event => { event.preventDefault(); dismissSheet(); };
+$('#add-link').onclick = () => { commitLinks(); field('links').focus(); };
+phone.addEventListener('change', syncEditor);
 load();

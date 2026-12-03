@@ -3,6 +3,9 @@ const { randomUUID } = require('node:crypto');
 
 const photo = { name: 'coffee.webp', mimeType: 'image/webp', buffer: require('node:fs').readFileSync('static/assets/photos/coffee-1.webp') };
 const newUser = () => 'user-' + randomUUID().slice(0, 12);
+async function openMobileEditor(page) {
+  if (page.viewportSize().width <= 600 && !await page.locator('#editor-sheet').isVisible()) await page.locator('#open-editor').click();
+}
 async function signIn(page, username = newUser(), expectedSuccess = true) {
   await page.goto('/');
   await page.getByRole('link', {name: 'Sign in', exact: true}).click();
@@ -10,6 +13,7 @@ async function signIn(page, username = newUser(), expectedSuccess = true) {
   await page.getByRole('button', {name: 'Continue', exact: true}).click();
   if (expectedSuccess && !username.startsWith('bad-') && username !== 'expired-token') {
     await expect(page).toHaveURL(new RegExp('/' + username + '$'));
+    await openMobileEditor(page);
     await expect(page.getByRole('form', {name: 'Gift editor'})).toBeVisible();
   }
   return username;
@@ -38,7 +42,8 @@ test('OIDC login, empty list, reload, own list link and logout', async ({page}) 
   const user = await signIn(page);
   await expect(page.locator('#empty')).toContainText('The list is empty');
   await page.reload();
-  await expect(page.getByRole('form', {name: 'Gift editor'})).toBeVisible();
+  if (page.viewportSize().width <= 600) await expect(page.locator('#open-editor')).toBeVisible();
+  else await expect(page.getByRole('form', {name: 'Gift editor'})).toBeVisible();
   await page.getByRole('button', {name: user, exact: true}).click();
   await expect(page.getByRole('link', {name: 'My wishlist'})).toHaveAttribute('href', '/' + user);
   await page.getByRole('button', {name: 'Log out', exact: true}).click();
@@ -65,7 +70,7 @@ test('create with photo, price and all link badges; zoom; edit; cancel; remove p
   await expect(page.locator('#photo-preview')).toBeVisible();
   await page.getByRole('textbox', {name: 'Title', exact: true}).fill('Unsaved');
   await page.getByRole('button', {name: 'Cancel', exact: true}).click();
-  await expect(page.getByRole('textbox', {name: 'Title', exact: true})).toHaveValue('');
+  await expect(page.locator('#composer [name=title]')).toHaveValue('');
   await expect(page.getByRole('heading', {name: 'Coffee grinder', exact: true})).toBeVisible();
   await page.getByRole('button', {name: 'Edit Coffee grinder', exact: true}).click();
   await page.getByRole('textbox', {name: 'Title', exact: true}).fill('Updated grinder');
@@ -491,7 +496,7 @@ test('owner deletes directly next to the pencil; guests cannot; cancellation and
 });
 
 test('card-shaped composer aligns with saved cards, plus opens picker, drop appends miniatures and narrow layout fits', async ({page}) => {
-  await signIn(page); await addGift(page, 'Layout reference', true);
+  await signIn(page); await addGift(page, 'Layout reference', true); await openMobileEditor(page);
   await expect(page.locator('#composer .photo-field')).toHaveCSS('border-top-style', 'dashed');
   const halves = await page.locator('.photo-field').evaluate(container => {
     const box = container.getBoundingClientRect();
@@ -535,6 +540,8 @@ test('card-shaped composer aligns with saved cards, plus opens picker, drop appe
   await expect(page.locator('.photo-tile')).toHaveCount(2);
   for (const width of [page.viewportSize().width, 320, 375, 480, 600, 768]) {
     await page.setViewportSize({width, height: 900});
+    await expect(page.locator(width <= 600 ? '#editor-sheet > #composer' : 'main > #composer')).toHaveCount(1);
+    await openMobileEditor(page);
     const layout = await page.evaluate(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
       return {
@@ -546,7 +553,7 @@ test('card-shaped composer aligns with saved cards, plus opens picker, drop appe
         overflow: document.documentElement.scrollWidth > innerWidth,
       };
     });
-    expect(layout.editorPhoto).toBeCloseTo(layout.savedPhoto, 0);
+    if (width > 600) expect(layout.editorPhoto).toBeCloseTo(layout.savedPhoto, 0);
     if (width <= 600) {
       expect(layout.savedText).toBeCloseTo(layout.savedPhoto, 0);
       expect(layout.photoRight).toBeCloseTo(layout.savedRight, 0);
@@ -564,6 +571,8 @@ test('photo, title and actions share the top edge in editor and saved cards, inc
   await expect(page.locator('#photo-help,.photo-help')).toHaveCount(0);
   for (const width of [page.viewportSize().width, 320, 375, 480, 600, 768]) {
     await page.setViewportSize({width, height: 900});
+    await expect(page.locator(width <= 600 ? '#editor-sheet > #composer' : 'main > #composer')).toHaveCount(1);
+    await openMobileEditor(page);
     await page.getByRole('textbox', {name: 'Title', exact: true}).focus();
     const edges = await page.evaluate(() => {
       const top = selector => document.querySelector(selector).getBoundingClientRect().top;
@@ -574,7 +583,8 @@ test('photo, title and actions share the top edge in editor and saved cards, inc
         overflow: document.documentElement.scrollWidth > innerWidth,
       };
     });
-    expect(Math.max(...edges.editor) - Math.min(...edges.editor)).toBeLessThan(1);
+    if (width <= 600) expect(edges.editor[0]).toBeLessThan(edges.editor[1]);
+    else expect(Math.max(...edges.editor) - Math.min(...edges.editor)).toBeLessThan(1);
     if (width <= 600) expect(edges.saved.shift()).toBeLessThan(edges.saved[0]);
     expect(Math.max(...edges.saved) - Math.min(...edges.saved)).toBeLessThan(1);
     expect(edges.focusOffset).toBeLessThanOrEqual(0);
@@ -587,16 +597,19 @@ test('Enter turns links into left badges, narrows input, edits/removes and prese
   await page.getByRole('textbox', {name: 'Title', exact: true}).fill('Link badges');
   const input = page.getByRole('textbox', {name: 'Link', exact: true});
   const before = (await input.boundingBox()).width;
-  await input.fill('https://ozon.ru/product/one'); await input.press('Enter');
+  await input.fill('https://ozon.ru/product/one');
+  const mobile = page.viewportSize().width <= 600;
+  if (mobile) await page.locator('#add-link').click(); else await input.press('Enter');
   await expect(page.locator('#link-badges button')).toHaveCount(1);
   await expect(input).toHaveValue('');
-  expect((await input.boundingBox()).width).toBeLessThan(before);
+  if (!mobile) expect((await input.boundingBox()).width).toBeLessThan(before);
   const afterOne = (await input.boundingBox()).width;
   await input.fill('https://example.com/two'); await input.press('Enter');
   await expect(page.locator('#link-badges button')).toHaveCount(2);
-  expect((await input.boundingBox()).width).toBeLessThan(afterOne);
+  if (!mobile) expect((await input.boundingBox()).width).toBeLessThan(afterOne);
   const inputRect = await input.boundingBox(); const badgeRect = await page.locator('#link-badges').boundingBox();
-  expect(badgeRect.x + badgeRect.width).toBeLessThanOrEqual(inputRect.x);
+  if (mobile) expect(badgeRect.y + badgeRect.height).toBeLessThanOrEqual(inputRect.y);
+  else expect(badgeRect.x + badgeRect.width).toBeLessThanOrEqual(inputRect.x);
   await expect(page.locator('.gift')).toHaveCount(0);
   await input.fill('https://example.com/two'); await input.press('Enter');
   await expect(page.locator('#link-badges button')).toHaveCount(2);
@@ -743,7 +756,7 @@ test('clipboard completion after Cancel does not add photos to a different draft
   await page.evaluate(() => window.finishClipboardRead());
   await expect(page.locator('#paste-photos')).toBeEnabled();
   await expect(page.locator('.photo-tile')).toHaveCount(0);
-  await expect(page.getByRole('textbox', {name: 'Title', exact: true})).toHaveValue('');
+  await expect(page.locator('#composer [name=title]')).toHaveValue('');
 });
 
 test('title-only edit with 13 photos sends one PATCH, no gallery writes or reload, and uses a floating success island', async ({page}) => {
