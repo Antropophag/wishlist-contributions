@@ -1006,3 +1006,16 @@ test('editor review: draft, link length, unsupported files and account navigatio
   await page.locator('.account-avatar').focus(); await page.keyboard.press('Enter');
   await expect(page.getByRole('link',{name:'My wishlist',exact:true})).toBeFocused();
 });
+
+test('mobile edit opens at the header without moving focus into the keyboard', async ({page}) => {
+  test.skip(page.viewportSize().width > 600);
+  await signIn(page); await addGift(page, 'Sheet focus');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.getByRole('button',{name:'Edit Sheet focus',exact:true}).click();
+  const close = page.locator('#close-sheet');
+  await expect(close).toBeFocused();
+  const box = await close.boundingBox(); expect(box.width).toBeGreaterThanOrEqual(48); expect(box.height).toBeGreaterThanOrEqual(48);
+  await expect(page.locator('#editor-sheet')).toHaveCSS('animation-name','none');
+  await expect(page.locator('#editor-sheet')).toHaveJSProperty('scrollTop',0);
+  await close.click(); await expect(page.locator('#editor-sheet')).toBeHidden();
+});

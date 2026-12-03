@@ -765,8 +765,11 @@ function resizeComposerText() {
     textarea.style.height = 'auto'; textarea.style.height = textarea.scrollHeight + 'px';
   }
 }
-form.addEventListener('input', resizeComposerText);
-addEventListener('resize', resizeComposerText);
+field('description').addEventListener('input', resizeComposerText);
+let composerWidth = innerWidth;
+addEventListener('resize', () => {
+  if (innerWidth !== composerWidth) { composerWidth = innerWidth; resizeComposerText(); }
+});
 function startEdit(item) {
   closeReservation(); resetComposer(); form.hidden = false; form.dataset.id = item.id;
   for (const name of ['title', 'description', 'price']) field(name).value = item[name] || '';
@@ -774,7 +777,8 @@ function startEdit(item) {
   composerPhotos = (item.photos || []).map(photo => ({...photo, persisted: true})); renderPhotos();
   $('#cancel-edit').hidden = false; $('#delete-item').hidden = false;
   form.querySelector('[type=submit]').textContent = 'Save';
-  openSheet('Edit gift'); resizeComposerText();
+  if (phone.matches) { openSheet('Edit gift'); return; }
+  resizeComposerText();
   form.scrollIntoView({block: 'start'}); field('title').focus({preventScroll: true});
 }
 const sheet = $('#editor-sheet'), launcher = $('#open-editor'), phone = matchMedia('(max-width:600px)');

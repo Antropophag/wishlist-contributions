@@ -220,7 +220,9 @@ body:has(#editor-sheet[open]){overflow:hidden}
 #editor-sheet{inset:auto 0 0;margin:0;width:100%;max-width:none;height:88dvh;max-height:100dvh;padding:0 20px calc(18px + env(safe-area-inset-bottom));border:0;border-radius:18px 18px 0 0;color:inherit;overscroll-behavior:contain}
 #editor-sheet::backdrop{background:#0005}
 #editor-sheet header{position:sticky;top:0;background:white;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid #ddd;font:18px 'Courier New',monospace}
-#close-sheet{border:0;font-size:22px;min-width:44px}
+#close-sheet{display:grid;place-items:center;flex:none;width:48px;height:48px;padding:0;border:0;border-radius:50%;background:#f1f1f1;color:#222;cursor:pointer}
+#close-sheet svg{width:26px;height:26px}
+#close-sheet:active{background:#ddd}
 #editor-sheet #composer{display:flex;flex-direction:column;gap:16px;border:0}
 #editor-sheet #composer>div{width:100%}
 #editor-sheet .photo-field{aspect-ratio:auto;height:96px}
@@ -230,7 +232,7 @@ body:has(#editor-sheet[open]){overflow:hidden}
 #editor-sheet .composer-links{flex-wrap:wrap}#editor-sheet #link-badges{max-width:100%;flex-basis:100%}
 #editor-sheet #add-link{display:block;width:44px;height:44px;padding:0;border-radius:4px;font:20px 'Courier New',monospace}
 #editor-sheet .composer-actions{flex-direction:row;flex-wrap:wrap}#editor-sheet .composer-actions button{flex:1;font-size:15px}
-@media(prefers-reduced-motion:no-preference){#editor-sheet[open]{animation:sheet-rise .2s ease-out}@keyframes sheet-rise{from{translate:0 100%}}}
+@media(prefers-reduced-motion:no-preference){#editor-sheet[open]{animation:sheet-rise 160ms cubic-bezier(.2,.8,.2,1)}@keyframes sheet-rise{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}}
 #editor-sheet #photo-previews:empty{display:none}
 #editor-sheet #composer-error{width:100%}
 .reservation-switch[data-reserved]{background:#333;cursor:help}
