@@ -311,16 +311,22 @@ test('signed-in reservation toggle uses username without a name dialog and prote
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
   await expect(other.getByRole('dialog')).toBeHidden();
   await toggle.click(); await expect(toggle).toHaveAttribute('aria-checked', 'true');
-  await page.reload(); await page.getByRole('switch').click();
-  await expect(page.locator('#notice')).toContainText('reserved by someone else');
+  expect((await (await other.request.get('/api/wishlists/' + owner)).json()).items[0]).not.toHaveProperty('reserved_by');
+  await page.reload();
+  const details = page.getByRole('button', {name: /^Reservation details:/});
+  if (await page.evaluate(() => matchMedia('(hover:hover)').matches)) await details.hover(); else await details.tap();
+  await expect(page.getByRole('tooltip')).toHaveText('Reserved by ' + username);
+  await page.keyboard.press('Escape'); await expect(page.getByRole('tooltip')).toBeHidden();
   await expect(page.getByRole('dialog')).toBeHidden();
   expect((await page.request.post('/api/items/' + id + '/release', {data: {name: username}})).status()).toBe(403);
-  await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+  await expect(details).toBeVisible();
   await otherContext.close();
 });
 
 test('signed-in toggle waits for account lookup and recovers from network failure without a dialog', async ({page}) => {
-  await signIn(page); await addGift(page);
+  const owner = await signIn(page); await addGift(page);
+  await expect(page.getByRole('switch')).toBeDisabled();
+  await page.context().clearCookies(); await signIn(page); await page.goto('/' + owner);
   let unblock;
   const gate = new Promise(resolve => { unblock = resolve; });
   await page.route('**/api/me', async route => { await gate; await route.continue(); });

@@ -119,9 +119,11 @@ def photos_of(item_id, db):
             db.execute("SELECT * FROM item_images WHERE item_id = ? ORDER BY position, id", (item_id,))]
 
 
-def item_json(row, mine: bool, db, links=None, reserved=None) -> dict:
+def item_json(row, mine: bool, db, links=None, reserved=None, reserved_by=None) -> dict:
     if reserved is None:
-        reserved = db.execute("SELECT 1 FROM reservations WHERE item_id = ?", (row["id"],)).fetchone()
+        reservation = db.execute("SELECT guests.name FROM reservations JOIN guests ON guests.id = reservations.guest_id WHERE item_id = ?", (row["id"],)).fetchone()
+        reserved = bool(reservation)
+        reserved_by = reservation["name"] if reservation else None
     return {
         "id": row["id"],
         "title": row["title"],
@@ -131,6 +133,7 @@ def item_json(row, mine: bool, db, links=None, reserved=None) -> dict:
         "photos": photos_of(row["id"], db),
         "links": links_of(row["id"], db) if links is None else links,
         "reserved": bool(reserved),
+        **({"reserved_by": reserved_by} if mine and reserved else {}),
         "mine": mine,
     }
 
@@ -308,14 +311,14 @@ def wishlist(username: str, request: Request, db=Depends(get_db)):
         raise HTTPException(404, "No wishlist")
     viewer = session_user(request, db)
     mine = bool(viewer and viewer["id"] == owner["id"])
-    rows = db.execute("SELECT items.*, EXISTS(SELECT 1 FROM reservations WHERE item_id = items.id) AS is_reserved FROM items WHERE owner_id = ? ORDER BY position, id", (owner["id"],)).fetchall()
+    rows = db.execute("SELECT items.*, guests.name AS reserved_by FROM items LEFT JOIN reservations ON reservations.item_id = items.id LEFT JOIN guests ON guests.id = reservations.guest_id WHERE owner_id = ? ORDER BY items.position, items.id", (owner["id"],)).fetchall()
     item_links = {}
     for link in db.execute("SELECT links.item_id, links.url FROM links JOIN items ON items.id = links.item_id WHERE items.owner_id = ? ORDER BY links.id", (owner["id"],)):
         item_links.setdefault(link["item_id"], []).append(link["url"])
     return {
         "owner": {"username": owner["username"], "name": owner["display_name"], "avatar": owner["avatar"]},
         "mine": mine,
-        "items": [item_json(row, mine, db, item_links.get(row["id"], []), row["is_reserved"]) for row in rows],
+        "items": [item_json(row, mine, db, item_links.get(row["id"], []), row["reserved_by"] is not None, row["reserved_by"]) for row in rows],
     }
 
 
@@ -508,9 +511,14 @@ def save_photos(item_id: int, body: PhotoOrder, request: Request, db=Depends(get
     return {"photos": result}
 
 
-def reservation_name(request: Request, body: NameIn | None, db):
+def reservation_name(request: Request, body: NameIn | None, db, item_id: int):
+    item = db.execute("SELECT owner_id FROM items WHERE id = ?", (item_id,)).fetchone()
+    if not item:
+        raise HTTPException(404, "Missing item")
     user = session_user(request, db)
     if user:
+        if user["id"] == item["owner_id"]:
+            raise HTTPException(403, "Owners cannot change reservations on their own wishlist")
         return user["username"]
     if body is None:
         raise HTTPException(422, "Enter a name")
@@ -521,11 +529,8 @@ def reservation_name(request: Request, body: NameIn | None, db):
 def reserve(item_id: int, request: Request, body: NameIn | None = None, db=Depends(get_db)):
     # Serialize the read/insert decision across connections and processes.
     db.execute("BEGIN IMMEDIATE")
-    row = db.execute("SELECT id FROM items WHERE id = ?", (item_id,)).fetchone()
-    if not row:
-        raise HTTPException(404, "Missing item")
     try:
-        person = guest(db, reservation_name(request, body, db))
+        person = guest(db, reservation_name(request, body, db, item_id))
     except ValueError:
         raise HTTPException(400, "Enter a name")
     current = db.execute("SELECT guest_id FROM reservations WHERE item_id = ?", (item_id,)).fetchone()
@@ -540,9 +545,7 @@ def reserve(item_id: int, request: Request, body: NameIn | None = None, db=Depen
 @app.post("/api/items/{item_id}/release")
 def release(item_id: int, request: Request, body: NameIn | None = None, db=Depends(get_db)):
     db.execute("BEGIN IMMEDIATE")
-    if not db.execute("SELECT id FROM items WHERE id = ?", (item_id,)).fetchone():
-        raise HTTPException(404, "Missing item")
-    cleaned = " ".join(reservation_name(request, body, db).split())
+    cleaned = " ".join(reservation_name(request, body, db, item_id).split())
     person = lookup(db, 'guests', cleaned)
     current = db.execute("SELECT guest_id FROM reservations WHERE item_id = ?", (item_id,)).fetchone()
     if not person or not current or current["guest_id"] != person["id"]:

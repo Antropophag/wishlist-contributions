@@ -58,9 +58,14 @@ def test_local_storage_confines_paths(tmp_path):
 def test_authenticated_reservations_use_session_username(http):
     item = http.post('/api/wishlists/tester/items', json={'title': 'Signed-in gift'}).json()
     path = f"/api/items/{item['id']}"
-    assert http.post(path + '/reserve', json={'name': 'Impersonated'}).json() == {'reserved': True, 'name': 'tester'}
+    assert http.post(path + '/reserve').status_code == 403
+    db.execute("INSERT INTO users(sub, username) VALUES ('visitor-sub', 'visitor')")
+    db.commit()
+    payload = base64.b64encode(json.dumps({'sub': 'visitor-sub'}).encode())
+    http.cookies.set('session', TimestampSigner('test').sign(payload).decode())
+    assert http.post(path + '/reserve', json={'name': 'Impersonated'}).json() == {'reserved': True, 'name': 'visitor'}
     assert http.post(path + '/release', json={'name': 'Different'}).status_code == 200
-    assert http.post(path + '/reserve').json() == {'reserved': True, 'name': 'tester'}
+    assert http.post(path + '/reserve').json() == {'reserved': True, 'name': 'visitor'}
     assert http.post(path + '/release').status_code == 200
     assert not db.execute("SELECT 1 FROM guests WHERE name = 'Impersonated'").fetchone()
 
@@ -71,7 +76,10 @@ def test_authenticated_user_cannot_release_another_name(http):
     with TestClient(app) as guest_client:
         assert guest_client.post(path + '/reserve', json={'name': 'Another guest'}).status_code == 200
     assert http.post(path + '/release', json={'name': 'Another guest'}).status_code == 403
-    assert http.post(path + '/reserve').status_code == 409
+    assert http.post(path + '/reserve').status_code == 403
+    assert http.get('/api/wishlists/tester').json()['items'][0]['reserved_by'] == 'Another guest'
+    http.cookies.clear()
+    assert 'reserved_by' not in http.get('/api/wishlists/tester').json()['items'][0]
 
 
 def test_anonymous_reservations_still_require_a_name(http):

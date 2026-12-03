@@ -232,3 +232,7 @@ body:has(#editor-sheet[open]){overflow:hidden}
 @media(prefers-reduced-motion:no-preference){#editor-sheet[open]{animation:sheet-rise .2s ease-out}@keyframes sheet-rise{from{translate:0 35%}}}
 #editor-sheet #photo-previews:empty{display:none}
 #editor-sheet #composer-error{width:100%}
+.reservation-switch[data-reserved]{background:#333;cursor:help}
+.reservation-switch[data-reserved] .switch-thumb{transform:translateX(18px)}
+.reservation-switch:disabled{cursor:default}
+#owner-tip{width:max-content;max-width:min(250px,calc(100vw - 24px));padding:10px 14px;overflow-wrap:anywhere;font:13px/1.5 'Courier New',monospace}

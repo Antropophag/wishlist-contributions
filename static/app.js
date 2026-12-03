@@ -245,7 +245,20 @@ function card(item, index = 0) {
   toggle.setAttribute('aria-checked', String(item.reserved));
   toggle.setAttribute('aria-label', 'Reservation: ' + item.title);
   toggle.append(el('span', null, 'switch-thumb'));
-  toggle.onclick = () => { if (!reservationBusy) openReservation(item, toggle); };
+  if (!item.mine) toggle.onclick = () => { if (!reservationBusy) openReservation(item, toggle); };
+  else if (!item.reserved) toggle.disabled = true;
+  else {
+    toggle.removeAttribute('role'); toggle.removeAttribute('aria-checked');
+    toggle.dataset.reserved = ''; toggle.setAttribute('aria-label', 'Reservation details: ' + item.title);
+    const show = () => {
+      hideOwnerTip(); tipAnchor = toggle;
+      ownerTip.textContent = 'Reserved by ' + item.reserved_by; ownerTip.hidden = false;
+      toggle.setAttribute('aria-describedby', ownerTip.id); placeReserve();
+    };
+    control.onpointerenter = event => { if (event.pointerType === 'mouse') show(); };
+    control.onpointerleave = event => { if (event.pointerType === 'mouse') hideOwnerTip(); };
+    toggle.onfocus = show; toggle.onblur = hideOwnerTip; control.onclick = show;
+  }
   control.append(toggle, el('span', item.reserved ? 'Reserved' : 'Available', 'reservation-status'));
   node.append(figure, content, control);
   return node;
@@ -293,6 +306,7 @@ function showNotice(message) {
   $('#stop-saving').hidden = true; $('#dismiss-progress').hidden = false;
 }
 async function load() {
+  hideOwnerTip();
   const version = ++loadVersion;
   $('#empty').hidden = true; $('#retry').hidden = true;
   // Public lists must remain readable even if the separate account request fails.
@@ -348,13 +362,19 @@ async function openReservation(item, toggle) {
   $('#name-hint').textContent = item.reserved ? 'Use the same name.' : 'Names are unique. Use a name that is yours.';
   $('#reserve').hidden = false; placeReserve(); $('#name').focus();
 }
+const ownerTip = $('#owner-tip'); let tipAnchor = null;
+function hideOwnerTip() {
+  tipAnchor?.removeAttribute('aria-describedby'); tipAnchor = null; ownerTip.hidden = true;
+}
 function placeReserve() {
-  const pop = $('#reserve'); if (pop.hidden || !current?.toggle.isConnected) return;
+  if (tipAnchor && !tipAnchor.isConnected) hideOwnerTip();
+  const pop = tipAnchor ? ownerTip : $('#reserve'), anchor = tipAnchor || current?.toggle;
+  if (pop.hidden || !anchor?.isConnected) return;
   const viewport = window.visualViewport;
   const top = viewport?.offsetTop || 0, leftEdge = viewport?.offsetLeft || 0;
   const width = viewport?.width || innerWidth, height = viewport?.height || innerHeight;
   pop.style.maxHeight = Math.max(100, height - 24) + 'px';
-  const box = current.toggle.getBoundingClientRect();
+  const box = anchor.getBoundingClientRect();
   const left = Math.max(leftEdge + 12, Math.min(leftEdge + width - pop.offsetWidth - 12, box.left + box.width / 2 - pop.offsetWidth / 2));
   const above = box.top - pop.offsetHeight - 12 >= top + 12;
   pop.style.left = left + 'px';
@@ -396,7 +416,7 @@ $('#reserve-form').onsubmit = async event => {
 };
 addEventListener('keydown', event => {
   if (event.key === 'Escape') {
-    pendingZoom++;
+    hideOwnerTip(); pendingZoom++;
     for (const figure of document.querySelectorAll('.drawing[data-zoom-loading]')) delete figure.dataset.zoomLoading;
     if (zoomOpening) closeZoomWhenReady = true;
     else zoom?.close();
@@ -406,6 +426,7 @@ addEventListener('keydown', event => {
   }
 });
 document.addEventListener('pointerdown', event => {
+  if (tipAnchor && !tipAnchor.parentElement?.contains(event.target)) hideOwnerTip();
   if (zoomOpening && event.target.matches('.medium-zoom-overlay,.medium-zoom-image--opened')) closeZoomWhenReady = true;
   if (!$('#reserve').hidden && !$('#reserve').contains(event.target) && !current?.toggle.contains(event.target)) closeReservation();
   if (!$('.account-menu')?.contains(event.target)) {

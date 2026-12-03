@@ -63,8 +63,8 @@ def test_isolated_connections_and_concurrent_reservation(owner):
 
 def test_idempotent_same_name_and_deleted_items(owner):
     item = create(owner)
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        responses = list(pool.map(lambda _: owner.post(f'/api/items/{item}/reserve', json={'name': 'Маша'}), range(12)))
+    with TestClient(app) as visitor, ThreadPoolExecutor(max_workers=8) as pool:
+        responses = list(pool.map(lambda _: visitor.post(f'/api/items/{item}/reserve', json={'name': 'Маша'}), range(12)))
     assert all(response.status_code == 200 for response in responses)
     assert owner.delete(f'/api/items/{item}').status_code == 204
     assert owner.post(f'/api/items/{item}/reserve', json={'name': 'Маша'}).status_code == 404
