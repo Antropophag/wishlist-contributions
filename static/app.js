@@ -295,8 +295,11 @@ function setAccount(user) {
     image.onerror = () => { avatar.textContent = user.username.slice(0, 1).toUpperCase(); };
     avatar.append(image);
   } else avatar.textContent = user.username.slice(0, 1).toUpperCase();
-  avatar.onclick = () => { options.hidden = !options.hidden; avatar.setAttribute('aria-expanded', String(!options.hidden)); };
-  options.append(ownList, logout); menu.append(options, avatar); $('#account-slot').replaceChildren(menu);
+  avatar.onclick = event => {
+    options.hidden = !options.hidden; avatar.setAttribute('aria-expanded', String(!options.hidden));
+    if (!options.hidden && event.detail === 0) ownList.focus();
+  };
+  options.append(ownList, logout); menu.append(avatar, options); $('#account-slot').replaceChildren(menu);
 }
 function showNotice(message) {
   $('#notice').textContent = message;
@@ -315,7 +318,11 @@ async function load() {
   if (!username) {
     $('#empty').hidden = false; $('#empty').textContent = 'Open a list at /username, or sign in.';
     $('#home-signin').hidden = false;
-    if (await accountRequest) $('#home-signin').hidden = true;
+    const user = await accountRequest;
+    if (user) {
+      const link = el('a', 'Open my wishlist', 'home-signin'); link.href = '/' + encodeURIComponent(user.username);
+      $('#empty').replaceChildren(link); $('#home-signin').hidden = true;
+    }
     return;
   }
   try {
@@ -334,7 +341,7 @@ async function load() {
     for (const figure of document.querySelectorAll('#items .drawing')) forgetGallery(figure);
     $('#items').replaceChildren(...data.items.map(card));
     if (!data.items.length) {
-      $('#empty').hidden = false; $('#empty').textContent = data.mine ? 'The list is empty. Add your first gift above.' : 'Nothing here yet.';
+      $('#empty').hidden = false; $('#empty').textContent = data.mine ? 'The list is empty. Add your first gift.' : 'Nothing here yet.';
     }
     ensureZoom();
   } catch {
@@ -429,7 +436,9 @@ addEventListener('keydown', event => {
     if (zoomOpening) closeZoomWhenReady = true;
     else zoom?.close();
     if (!$('#reserve').hidden) closeReservation(true);
-    const options = $('.account-options'); if (options) options.hidden = true;
+    const options = $('.account-options');
+    if (options?.contains(document.activeElement)) $('.account-avatar').focus();
+    if (options) options.hidden = true;
     $('.account-avatar')?.setAttribute('aria-expanded', 'false');
   }
 });
@@ -498,7 +507,7 @@ function resetComposer() {
   form.reset(); delete form.dataset.id; composerLinks = []; renderLinkBadges();
   clearPreview(); form.querySelector('[type=submit]').textContent = 'Add';
   for (const id of ['cancel-edit', 'delete-item']) $('#' + id).hidden = true;
-  $('#composer-error').textContent = ''; resizeComposerText();
+  $('#composer-error').textContent = ''; $('#link-error').textContent = ''; resizeComposerText();
 }
 function setComposerBusy(busy) {
   composerBusy = busy;
@@ -675,13 +684,14 @@ function renderLinkBadges() {
 }
 function commitLinks(value = field('links').value) {
   const values = value.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
-  if (values.some(url => url.length > 2048 || !service(url))) {
-    $('#composer-error').textContent = 'Links must start with http:// or https://.'; return false;
+  if (values.some(url => url.length > 2048)) { $('#link-error').textContent = 'Each link must be 2048 characters or fewer.'; return false; }
+  if (values.some(url => !service(url))) {
+    $('#link-error').textContent = 'Links must start with http:// or https://.'; return false;
   }
   const next = [...new Set([...composerLinks, ...values])];
-  if (next.length > 20) { $('#composer-error').textContent = 'Use no more than 20 links.'; return false; }
+  if (next.length > 20) { $('#link-error').textContent = 'Use no more than 20 links.'; return false; }
   composerLinks = next; field('links').value = ''; renderLinkBadges();
-  $('#composer-error').textContent = ''; return true;
+  $('#link-error').textContent = ''; return true;
 }
 field('links').onkeydown = event => {
   if (event.isComposing || composerBusy) return;
@@ -692,11 +702,17 @@ field('links').onkeydown = event => {
 };
 field('links').onpaste = event => {
   const text = event.clipboardData.getData('text');
-  if (text.includes('\n')) { event.preventDefault(); if (!commitLinks(text)) field('links').value = text; }
+  if (text.includes('\n')) {
+    event.preventDefault();
+    const input = event.currentTarget;
+    commitLinks(input.value.slice(0, input.selectionStart) + text + input.value.slice(input.selectionEnd));
+  }
 };
 function addPhotos(files) {
   if (composerBusy) return;
-  for (const file of files) composerPhotos.push({id: crypto.randomUUID(), file, url: URL.createObjectURL(file), persisted: false});
+  const rejected = files.filter(file => !Object.hasOwn(clipboardTypes, file.type));
+  $('#photo-input-status').textContent = rejected.length ? `Unsupported image format: ${rejected.map(file => file.name).join(', ')}. Choose JPEG, PNG, WebP or GIF.` : '';
+  for (const file of files.filter(file => Object.hasOwn(clipboardTypes, file.type))) composerPhotos.push({id: crypto.randomUUID(), file, url: URL.createObjectURL(file), persisted: false});
   renderPhotos();
 }
 field('image').onchange = () => {
@@ -711,7 +727,7 @@ $('#paste-photos').onclick = async () => {
   const button = $('#paste-photos');
   const status = message => { if (revision === composerRevision) $('#photo-input-status').textContent = message; };
   if (!navigator.clipboard?.read) {
-    status('Press Ctrl+V / ⌘V here to paste an image. Direct clipboard access is unavailable in this browser.'); return;
+    status('Choose Files, or use a keyboard: Press Ctrl+V / ⌘V here. Direct clipboard access is unavailable in this browser.'); return;
   }
   clipboardBusy = true; button.disabled = true; button.setAttribute('aria-busy', 'true');
   button.querySelector('.photo-source-label').textContent = 'Reading…'; status('Reading clipboard…');
@@ -726,7 +742,7 @@ $('#paste-photos').onclick = async () => {
     if (!files.length) { status('No image in the clipboard. Copy an image and try again.'); return; }
     addPhotos(files); status(files.length === 1 ? 'Image added from clipboard.' : files.length + ' images added from clipboard.');
   } catch {
-    status('Clipboard access was denied or unavailable. Press Ctrl+V / ⌘V here to paste an image.');
+    status('Clipboard access was denied or unavailable. Choose Files, or use a keyboard: Press Ctrl+V / ⌘V here.');
   } finally {
     clipboardBusy = false; button.disabled = composerBusy; button.removeAttribute('aria-busy');
     button.querySelector('.photo-source-label').textContent = 'Paste';
@@ -779,7 +795,7 @@ function openSheet(title) {
   sheet.append(progress); if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0; resizeComposerText();
 }
-function dismissSheet() { if (!composerBusy) { resetComposer(); closeSheet(); } }
+function dismissSheet() { if (!composerBusy) closeSheet(); }
 launcher.onclick = () => openSheet(form.dataset.id ? 'Edit gift' : 'Add gift');
 $('#close-sheet').onclick = dismissSheet;
 sheet.oncancel = event => { event.preventDefault(); dismissSheet(); };

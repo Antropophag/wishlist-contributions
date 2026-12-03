@@ -249,3 +249,12 @@ body:has(#editor-sheet[open]){overflow:hidden}
   #island-toggle::after{content:'⌄'}#island-toggle[aria-expanded=true]::after{content:'⌃'}
   #save-progress[data-state=saving]:has(#island-toggle[aria-expanded=false]) :is(#save-meter,#save-detail,.save-progress-actions){display:none}
 }
+.account-menu{flex-direction:column-reverse}
+#add-link,#link-help{display:block}
+#link-help{margin:4px 0}
+#link-error{color:#a52121;margin:4px 0}
+#link-error:empty{display:none}
+.field-caption{display:block;margin:10px 0 2px;color:#444;font:13px/1.4 'Courier New',monospace}
+#composer .composer-content :is(input,textarea)::placeholder{color:transparent}
+#composer .photo-source-label{font-size:13px;color:#444}
+@media(min-width:601px){.composer-content{position:relative}.field-caption[for="gift-Title"]{position:absolute;bottom:100%;margin:0 0 3px}}
