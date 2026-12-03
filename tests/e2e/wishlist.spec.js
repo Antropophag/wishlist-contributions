@@ -392,13 +392,19 @@ test('partial multi-photo upload with a lost response retries without duplicates
   await signIn(page);
   await page.getByRole('textbox', {name: 'Title', exact: true}).fill('Retry gallery');
   await page.getByLabel('Photo', {exact: true}).setInputFiles([photo, {...photo, name: 'second.webp'}]);
-  let attempts = 0;
+  let attempts = 0, firstUpload;
   await page.route('**/api/items/*/images/*', async route => {
     attempts++;
-    if (attempts === 2) {
+    if (attempts === 1) {
+      const url = route.request().url();
+      firstUpload = page.waitForResponse(response => response.url() === url && response.request().method() === 'PUT');
+      await route.continue();
+    } else if (attempts === 2) {
       // Commit via the isolated request context, then lose the browser response.
       // WebKit does not reliably expose intercepted multipart bodies to route.fetch().
       expect((await page.request.put(route.request().url(), {multipart: {file: photo}})).status()).toBe(200);
+      // This scenario requires both writes to commit before the client aborts siblings.
+      expect((await firstUpload).status()).toBe(200);
       await route.abort('failed');
     }
     else await route.continue();
