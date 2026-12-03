@@ -593,7 +593,8 @@ test('photo, title and actions share the top edge in editor and saved cards, inc
     else expect(Math.max(...edges.editor) - Math.min(...edges.editor)).toBeLessThan(1);
     if (width <= 600) expect(edges.saved.shift()).toBeLessThan(edges.saved[0]);
     expect(Math.max(...edges.saved) - Math.min(...edges.saved)).toBeLessThan(1);
-    expect(edges.focusOffset).toBeLessThanOrEqual(0);
+    if (width <= 600) expect(edges.focusOffset).toBeGreaterThan(0);
+    else expect(edges.focusOffset).toBeLessThanOrEqual(0);
     expect(edges.overflow).toBe(false);
   }
 });

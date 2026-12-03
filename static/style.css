@@ -226,6 +226,7 @@ body:has(#editor-sheet[open]){overflow:hidden}
 #editor-sheet .photo-field{aspect-ratio:auto;height:96px}
 #editor-sheet #photo-previews{grid-template-columns:repeat(auto-fill,minmax(54px,1fr))}
 #editor-sheet #composer .composer-content :is(input,textarea){padding:10px 0;font-size:16px}
+#editor-sheet #composer input[name=title]:focus-visible{outline-offset:3px}
 #editor-sheet .composer-links{flex-wrap:wrap}#editor-sheet #link-badges{max-width:100%;flex-basis:100%}
 #editor-sheet #add-link{display:block;width:44px;height:44px;padding:0;border-radius:4px;font:20px 'Courier New',monospace}
 #editor-sheet .composer-actions{flex-direction:row;flex-wrap:wrap}#editor-sheet .composer-actions button{flex:1;font-size:15px}
