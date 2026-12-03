@@ -180,7 +180,7 @@ test('invalid links and invalid image show recoverable errors', async ({page}) =
   await page.getByRole('textbox', {name: 'Title', exact: true}).fill('Validation');
   await page.getByRole('textbox', {name: 'Link', exact: true}).fill('javascript:alert(1)');
   await page.getByRole('button', {name: 'Add', exact: true}).click();
-  await expect(page.locator('#composer-error')).toContainText('http://');
+  await expect(page.locator('#link-error')).toContainText('http://');
   await expect(page.locator('.gift')).toHaveCount(0);
   await page.getByRole('textbox', {name: 'Link', exact: true}).fill('');
   await page.getByLabel('Photo', {exact: true}).setInputFiles({name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('not an image')});
@@ -638,7 +638,7 @@ test('Enter turns links into left badges, narrows input, edits/removes and prese
   await input.fill('https://example.com/two'); await input.press('Enter');
   await expect(page.locator('#link-badges button')).toHaveCount(2);
   await input.fill('javascript:alert(1)'); await input.press('Enter');
-  await expect(page.locator('#composer-error')).toContainText('http://');
+  await expect(page.locator('#link-error')).toContainText('http://');
   await expect(page.locator('#link-badges button')).toHaveCount(2);
   await input.fill('');
   await page.getByRole('button', {name: 'Edit link https://ozon.ru/product/one', exact: true}).click();
@@ -987,4 +987,22 @@ test('starting another original zoom clears only the previous gallery loading fe
   await expect(page.locator('.medium-zoom-image--opened[src$="pending-master-2.webp"]')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('body')).not.toHaveAttribute('data-hc-zoom-active');
+});
+
+test('editor review: draft, link length, unsupported files and account navigation', async ({page}) => {
+  const username = await signIn(page);
+  const title = page.getByRole('textbox', {name:'Title', exact:true});
+  await title.fill('Draft');
+  if (page.viewportSize().width <= 600) {
+    await page.locator('#close-sheet').click(); await openMobileEditor(page);
+    await expect(title).toHaveValue('Draft');
+  }
+  await page.locator('[name=links]').fill('https://example.com/' + 'a'.repeat(2048));
+  await page.locator('#add-link').click(); await expect(page.locator('#link-error')).toContainText('2048');
+  await page.getByLabel('Photo', {exact:true}).setInputFiles({name:'notes.txt', mimeType:'text/plain', buffer:Buffer.from('notes')});
+  await expect(page.locator('#photo-input-status')).toContainText('notes.txt');
+  await expect(page.locator('.photo-tile')).toHaveCount(0);
+  await page.goto('/'); await expect(page).toHaveURL(new RegExp('/'+username+'$'));
+  await page.locator('.account-avatar').focus(); await page.keyboard.press('Enter');
+  await expect(page.getByRole('link',{name:'My wishlist',exact:true})).toBeFocused();
 });
