@@ -91,6 +91,23 @@ test('create with photo, price and all link badges; zoom; edit; cancel; remove p
   expect(errors).toEqual([]);
 });
 
+test('guest reservation remembers the name but still requires confirmation on the next gift', async ({page}) => {
+  const owner = await signIn(page);
+  for (const title of ['First', 'Second']) {
+    expect((await page.request.post('/api/wishlists/' + owner + '/items', {data: {title}})).ok()).toBe(true);
+  }
+  await page.context().clearCookies(); await page.reload();
+  await reserve(page, 'Маша');
+  await expect(page.getByRole('switch').first()).toHaveAttribute('aria-checked', 'true');
+  await page.reload();
+  const second = page.getByRole('switch').nth(1);
+  await second.click();
+  await expect(page.getByRole('textbox', {name:'Reserve gift'})).toHaveValue('Маша');
+  await expect(second).toHaveAttribute('aria-checked', 'false');
+  await page.getByRole('button', {name:'Confirm'}).click();
+  await expect(second).toHaveAttribute('aria-checked', 'true');
+});
+
 test('public list, reservation/release with Unicode name and wrong-name protection', async ({page, browser}) => {
   const user = await signIn(page); await addGift(page);
   const guestContext = await browser.newContext();

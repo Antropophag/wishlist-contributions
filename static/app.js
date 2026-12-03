@@ -348,6 +348,7 @@ function closeReservation(focus = false) {
   $('#reserve').hidden = true;
   if (focus && current?.toggle.isConnected) current.toggle.focus();
 }
+const guestNameKey = 'wishlist.lastGuestReservationName';
 async function openReservation(item, toggle) {
   if (reservationBusy) return;
   reservationBusy = true;
@@ -358,6 +359,10 @@ async function openReservation(item, toggle) {
   }
   if (user) { await saveReservation(item, toggle); return; }
   current = {item, toggle}; $('#reserve-form').reset(); $('#name-error').textContent = '';
+  if (!item.reserved) {
+    try { $('#name').value = (localStorage.getItem(guestNameKey) || '').slice(0, $('#name').maxLength); }
+    catch { /* Storage is optional in private or restricted browsers. */ }
+  }
   $('#reservation-heading').textContent = item.reserved ? 'Release gift' : 'Reserve gift';
   $('#name-hint').textContent = item.reserved ? 'Use the same name.' : 'Names are unique. Use a name that is yours.';
   $('#reserve').hidden = false; placeReserve(); $('#name').focus();
@@ -404,7 +409,10 @@ async function saveReservation(item, toggle, name) {
       reportError(response.status === 409 ? 'This gift is already reserved. Reload the page for its current status.' : response.status === 403 ? (signedIn ? 'This gift was reserved by someone else.' : 'The name does not match the reservation.') : 'Could not save. Please try again.');
       return;
     }
-    await response.json();
+    const result = await response.json();
+    if (!signedIn && result.reserved && !item.reserved) {
+      try { localStorage.setItem(guestNameKey, name); } catch { /* The reservation already succeeded. */ }
+    }
     closeReservation(); await load();
     document.querySelector(`.gift[data-id="${item.id}"] .reservation-switch`)?.focus();
   } catch { reportError('Connection failed. Please try again.'); }
