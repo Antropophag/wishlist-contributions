@@ -4,10 +4,11 @@ Public wishlists on https://wishlist.alchemmist.xyz. How the pieces fit together
 Persistent project context and agent instructions: [AGENTS.md](AGENTS.md) and
 [llm-wiki](llm-wiki/README.md).
 
-A signed-in person has one list at `/{username}`. The username comes from Authentik. Anyone can open that page and reserve a gift with a name. Names are unique: the same spelling, ignoring case, is one person. Releasing a gift requires that same name. Signed-in users reserve and release
-with a single toggle click, using their Authentik username automatically; only
-anonymous visitors are asked to enter a name. The server derives signed-in
-names from the session, ignoring a supplied name.
+Each account has one public list at `/{username}`. Reservations work differently depending on who is viewing it:
+
+- **Guest:** Enter a name and confirm with ↵. After a successful reservation, this browser remembers the name in `localStorage` and prefills it for the next gift. You can edit it; nothing is reserved until you confirm. If storage is unavailable, you can still enter the name manually. To release a gift, enter the same name (case-insensitive); the release form is not prefilled.
+- **Signed in, viewing another list:** Toggle the reservation using your Authentik username. The server takes the name from the session, not the request body.
+- **List owner:** You cannot reserve or release your own gifts. Hover over or focus a reserved gift’s toggle, or tap it on mobile, to see who reserved it. Other viewers see the reservation status, not the name.
 
 Sign-in is Authentik OIDC. External accounts should be allowed by the Authentik application policy (group `app-wishlist-user`). After login the corner link becomes the Authentik avatar.
 
