@@ -80,3 +80,5 @@ accidental click; Left/Right при loading; WebKit stationary pointer; mobile32
 mobile Chromium/WebKit. Snapshot1e5e35b:40scenarios ×4 =160checks.
 
 До 600px карточки и редактор используют общие адаптивные колонки; на touch удаление фото доступно без hover. Playwright проверяет геометрию на 320–768px.
+
+На экранах до 600px галерея карточки квадратная независимо от длины описания: object-fit:contain показывает фото целиком. На desktop сохраняется полноразмерная по высоте карточки обложка.

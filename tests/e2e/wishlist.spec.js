@@ -435,12 +435,15 @@ test('marketplace photo stories fill the row, track hover zones, loop and zoom t
   await expect(drawing.locator('.product-photo')).toHaveCount(1);
   await expect(drawing.locator('.photo-story-bars span')).toHaveCount(3);
   const dimensions = await page.locator('.gift').evaluate(gift => ({
+    mobile: matchMedia('(max-width:600px)').matches,
+    width: gift.querySelector('.drawing').getBoundingClientRect().width,
     drawing: gift.querySelector('.drawing').getBoundingClientRect().height,
     image: gift.querySelector('.product-photo').getBoundingClientRect().height,
     content: gift.querySelector('.gift-content').getBoundingClientRect().height,
     overflow: document.documentElement.scrollWidth > innerWidth,
   }));
-  expect(dimensions.drawing).toBeGreaterThanOrEqual(dimensions.content - 1);
+  if (dimensions.mobile) expect(dimensions.drawing).toBeCloseTo(dimensions.width, 0);
+  else expect(dimensions.drawing).toBeGreaterThanOrEqual(dimensions.content - 1);
   expect(dimensions.image).toBeCloseTo(dimensions.drawing, 0);
   expect(dimensions.overflow).toBe(false);
   const photos = (await (await page.request.get('/api/wishlists/' + username)).json()).items[0].photos;
@@ -825,8 +828,8 @@ test('zoom reveals the full portrait and landscape originals and restores the cr
       await page.unroute('**/media/**');
     }
     await expect.poll(() => image.evaluate(img => img.naturalWidth / img.naturalHeight)).toBe(ratio);
-    await expect(image).toHaveCSS('object-fit', 'cover');
-    // Cover genuinely crops these sources; zoom must not just enlarge that box.
+    await expect(image).toHaveCSS('object-fit', page.viewportSize().width <= 600 ? 'contain' : 'cover');
+    // The preview frame and original have different proportions; zoom uses the original.
     const cropped = await image.boundingBox();
     expect(Math.abs(cropped.width / cropped.height - ratio)).toBeGreaterThan(.1);
     if (index) await image.press('Enter');
@@ -844,7 +847,7 @@ test('zoom reveals the full portrait and landscape originals and restores the cr
     }).toBe(true);
     await page.keyboard.press('Escape');
     await expect(page.locator('body')).not.toHaveAttribute('data-hc-zoom-active');
-    await expect(image).toHaveCSS('object-fit', 'cover');
+    await expect(image).toHaveCSS('object-fit', page.viewportSize().width <= 600 ? 'contain' : 'cover');
     expect(await image.getAttribute('style')).toBe(null);
     const frameAfter = await page.locator('.gift .drawing').boundingBox();
     expect(frameAfter.width).toBeCloseTo(frameBefore.width, 0);

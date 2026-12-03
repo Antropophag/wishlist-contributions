@@ -207,3 +207,9 @@ body[data-hc-zoom-active] .medium-zoom-overlay{z-index:1000}
   .account-avatar{width:44px;height:44px}
 }
 @media (hover:none){#composer .photo-tile .photo-remove{opacity:1;pointer-events:auto}}
+
+/* A long description must not turn a phone thumbnail into a vertical strip. */
+@media (max-width:600px){
+  .gift .drawing{align-self:start;aspect-ratio:1;min-height:0;width:100%}
+  .drawing .product-photo{object-fit:contain}
+}
