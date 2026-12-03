@@ -504,6 +504,7 @@ $('#cancel-edit').onclick = () => {
 function openSaveProgress() {
   for (const timer of progressTimers) clearTimeout(timer);
   progressTimers = [];
+  $('#island-toggle').setAttribute('aria-expanded', 'false');
   $('#save-progress').hidden = false; $('#dismiss-progress').hidden = true;
   requestAnimationFrame(() => { $('#save-progress').dataset.open = ''; });
 }
@@ -551,6 +552,9 @@ function uploadPhoto(itemId, photo, signal, onProgress, onReceived, parent) {
   });
 }
 $('#stop-saving').onclick = () => saveController?.abort();
+$('#island-toggle').onclick = event => {
+  const button = event.currentTarget; button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
+};
 $('#dismiss-progress').onclick = () => { delete $('#save-progress').dataset.open; progressTimers.push(setTimeout(() => { $('#save-progress').hidden = true; }, 350)); };
 addEventListener('beforeunload', event => { if (saveController) { event.preventDefault(); event.returnValue = ''; } });
 form.onsubmit = async event => {

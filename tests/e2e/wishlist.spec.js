@@ -661,6 +661,7 @@ test('editing many photos has visible progress and elapsed time; over 20 photos 
   await expect(page.locator('#composer')).toHaveAttribute('aria-busy', 'true');
   await expect(page.locator('#composer [type=submit]')).toHaveText('Saving…');
   await expect(page.locator('#save-status')).toContainText('0 of 26');
+  if (page.viewportSize().width <= 600) await page.getByRole('button', {name:'Upload details'}).click();
   await expect(page.locator('#save-elapsed')).toHaveText(/Elapsed 0:0[1-9]/);
   await expect.poll(() => activeRequests).toBe(26);
   await expect(page.getByRole('button', {name: 'Stop saving', exact: true})).toBeEnabled();
@@ -680,6 +681,7 @@ test('editing upload can be stopped and resumed without losing selected files or
   await page.route('**/api/items/*/images/*', async route => { await gate; await route.continue().catch(() => {}); });
   await page.getByRole('button', {name: 'Save', exact: true}).click();
   await expect(page.locator('#save-status')).toContainText('0 of 4');
+  if (page.viewportSize().width <= 600) await page.getByRole('button', {name:'Upload details'}).click();
   await page.getByRole('button', {name: 'Stop saving', exact: true}).click();
   await expect(page.locator('#save-status')).toHaveText('Saving stopped');
   await expect(page.locator('#composer [type=submit]')).toHaveText('Save');
@@ -779,7 +781,10 @@ test('title-only edit with 13 photos sends one PATCH, no gallery writes or reloa
   await page.getByRole('button', {name: 'Save', exact: true}).click();
   await expect(page.locator('#save-progress')).toHaveCSS('position', 'fixed');
   const island = await page.locator('#save-progress').boundingBox(); const viewport = page.viewportSize();
-  expect(island.y + island.height / 2).toBeCloseTo(viewport.height / 2, 0);
+  if (viewport.width <= 600) {
+    await expect.poll(async () => Math.abs((await page.locator('#save-progress').boundingBox()).y - 10)).toBeLessThan(1);
+    expect(island.x + island.width / 2).toBeCloseTo(viewport.width / 2, 0);
+  } else expect(island.y + island.height / 2).toBeCloseTo(viewport.height / 2, 0);
   await expect(page.locator('#save-status')).not.toContainText('gallery');
   release();
   await expect(page.locator('#save-progress')).toHaveAttribute('data-state', 'success');

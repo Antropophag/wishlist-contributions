@@ -225,14 +225,26 @@ body:has(#editor-sheet[open]){overflow:hidden}
 #editor-sheet #composer>div{width:100%}
 #editor-sheet .photo-field{aspect-ratio:auto;height:96px}
 #editor-sheet #photo-previews{grid-template-columns:repeat(auto-fill,minmax(54px,1fr))}
-#editor-sheet #composer .composer-content :is(input,textarea){border-bottom:1px solid #ccc;padding:10px 0;font-size:16px}
+#editor-sheet #composer .composer-content :is(input,textarea){padding:10px 0;font-size:16px}
 #editor-sheet .composer-links{flex-wrap:wrap}#editor-sheet #link-badges{max-width:100%;flex-basis:100%}
-#editor-sheet #add-link{display:block;min-height:44px}
+#editor-sheet #add-link{display:block;width:44px;height:44px;padding:0;border-radius:4px;font:20px 'Courier New',monospace}
 #editor-sheet .composer-actions{flex-direction:row;flex-wrap:wrap}#editor-sheet .composer-actions button{flex:1;font-size:15px}
-@media(prefers-reduced-motion:no-preference){#editor-sheet[open]{animation:sheet-rise .2s ease-out}@keyframes sheet-rise{from{translate:0 35%}}}
+@media(prefers-reduced-motion:no-preference){#editor-sheet[open]{animation:sheet-rise .2s ease-out}@keyframes sheet-rise{from{translate:0 100%}}}
 #editor-sheet #photo-previews:empty{display:none}
 #editor-sheet #composer-error{width:100%}
 .reservation-switch[data-reserved]{background:#333;cursor:help}
 .reservation-switch[data-reserved] .switch-thumb{transform:translateX(18px)}
 .reservation-switch:disabled{cursor:default}
 #owner-tip{width:max-content;max-width:min(250px,calc(100vw - 24px));padding:10px 14px;overflow-wrap:anywhere;font:13px/1.5 'Courier New',monospace}
+
+#link-help,#island-toggle{display:none}
+#editor-sheet #link-help{display:block;margin:0}
+@media (max-width:600px){
+  #save-progress{left:50%;top:max(10px,env(safe-area-inset-top));width:max-content;max-width:calc(100vw - 24px);max-height:45dvh;overflow:auto;padding:8px 14px;transform:translate(-50%,-120%);pointer-events:auto}
+  #save-progress[data-open]{transform:translate(-50%,0)}
+  #save-progress[data-state=error]{padding-right:36px}
+  #save-progress[data-state=saving] .save-progress-heading{min-height:36px;padding-right:20px}
+  #save-progress[data-state=saving] #island-toggle{display:block;position:absolute;inset:0 0 auto;width:100%;height:52px;border:0;background:transparent;text-align:right;padding-right:12px}
+  #island-toggle::after{content:'⌄'}#island-toggle[aria-expanded=true]::after{content:'⌃'}
+  #save-progress[data-state=saving]:has(#island-toggle[aria-expanded=false]) :is(#save-meter,#save-detail,.save-progress-actions){display:none}
+}

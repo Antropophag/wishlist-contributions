@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wishlist</title>
-<link rel="stylesheet" href="/static/style.css?v=owner-tip1">
-<script src="/static/app.js?v=owner-tip1" type="module"></script>
+<link rel="stylesheet" href="/static/style.css?v=mobile-island2">
+<script src="/static/app.js?v=mobile-island2" type="module"></script>
 </head>
 <body>
 <main>
@@ -29,16 +29,18 @@
       <input aria-label="Title" name="title" placeholder="Title" required maxlength="120">
       <input aria-label="Price" name="price" placeholder="Price" maxlength="40">
       <textarea aria-label="Description" name="description" placeholder="Description" maxlength="400" rows="2"></textarea>
-      <div class="composer-links"><div id="link-badges" aria-label="Added links"></div><input aria-label="Link" name="links" placeholder="Link" autocomplete="off" type="text"><button id="add-link" type="button">Add link</button></div>
+      <div class="composer-links"><div id="link-badges" aria-label="Added links"></div><input aria-label="Link" name="links" placeholder="Link" autocomplete="off" type="text"><button id="add-link" type="button" title="Add link" aria-label="Add link">+</button></div>
     </div>
+    <p id="link-help" class="hint">Paste a link and tap +. Tap a badge to edit its URL.</p>
     <div class="composer-actions"><button type="submit">Add</button><button id="cancel-edit" type="button" hidden>Cancel</button><button id="delete-item" class="danger" type="button" hidden>Delete gift</button></div>
     <div id="save-progress" aria-label="Saving progress" hidden>
       <div class="save-progress-heading"><span class="save-spinner" aria-hidden="true"></span><svg class="save-check" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg><span id="save-status" role="status" aria-live="polite"></span></div>
+      <button type="button" id="island-toggle" aria-label="Upload details" aria-expanded="false" aria-controls="save-detail save-meter save-actions"></button>
       <progress id="save-meter" max="100" aria-label="Photo upload progress"></progress>
       <p id="save-detail"></p>
       <p id="notice" role="alert"></p>
       <button id="dismiss-progress" type="button" aria-label="Dismiss notification" hidden>×</button>
-      <div class="save-progress-actions"><span id="save-elapsed"></span><button id="stop-saving" type="button">Stop saving</button></div>
+      <div class="save-progress-actions" id="save-actions"><span id="save-elapsed"></span><button id="stop-saving" type="button">Stop saving</button></div>
     </div>
     <p id="composer-error" role="alert"></p>
   </form>
