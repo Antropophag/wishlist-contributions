@@ -342,7 +342,7 @@ test('multiple photos: append selections, drag order, individual remove, save/re
   await page.getByLabel('Photo', {exact: true}).setInputFiles({...photo, name: 'third.webp'});
   await expect(page.locator('.photo-tile')).toHaveCount(3);
   await page.mouse.move(0, 0);
-  await expect(page.locator('.photo-remove').first()).toHaveCSS('opacity', '0');
+  await expect(page.locator('.photo-remove').first()).toHaveCSS('opacity', await page.evaluate(() => matchMedia('(hover:none)').matches) ? '1' : '0');
   await page.locator('.photo-tile').first().hover();
   await expect(page.locator('.photo-remove').first()).toHaveCSS('opacity', '1');
   await expect(page.locator('.photo-tile button')).toHaveCount(3);
@@ -497,14 +497,16 @@ test('card-shaped composer aligns with saved cards, plus opens picker, drop appe
   expect(halves.leftInset).toBeCloseTo(1, 1); expect(halves.rightInset).toBeCloseTo(1, 1);
   expect(halves.topHeight).toBeCloseTo((halves.height - 2) / 2, 1);
   expect(halves.bottomHeight).toBeCloseTo(halves.topHeight, 1); expect(halves.gap).toBe(0);
-  await page.locator('#choose-photos').hover();
-  await expect(page.locator('.photo-field')).toHaveCSS('background-color', 'rgb(250, 250, 250)');
-  await expect(page.locator('#choose-photos')).toHaveCSS('background-color', 'rgb(238, 238, 238)');
-  await expect(page.locator('#paste-photos')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await page.locator('#paste-photos').hover();
-  await expect(page.locator('.photo-field')).toHaveCSS('background-color', 'rgb(250, 250, 250)');
-  await expect(page.locator('#paste-photos')).toHaveCSS('background-color', 'rgb(238, 238, 238)');
-  await expect(page.locator('#choose-photos')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  if (await page.evaluate(() => matchMedia('(hover:hover)').matches)) {
+    await page.locator('#choose-photos').hover();
+    await expect(page.locator('.photo-field')).toHaveCSS('background-color', 'rgb(250, 250, 250)');
+    await expect(page.locator('#choose-photos')).toHaveCSS('background-color', 'rgb(238, 238, 238)');
+    await expect(page.locator('#paste-photos')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await page.locator('#paste-photos').hover();
+    await expect(page.locator('.photo-field')).toHaveCSS('background-color', 'rgb(250, 250, 250)');
+    await expect(page.locator('#paste-photos')).toHaveCSS('background-color', 'rgb(238, 238, 238)');
+    await expect(page.locator('#choose-photos')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  }
 
   await expect(page.locator('#composer .photo-plus')).toHaveText('+');
   await expect(page.locator('#composer [role=switch]')).toHaveCount(0);
@@ -522,7 +524,7 @@ test('card-shaped composer aligns with saved cards, plus opens picker, drop appe
   await page.locator('.photo-field').dispatchEvent('drop', {dataTransfer: transfer});
   await transfer.dispose();
   await expect(page.locator('.photo-tile')).toHaveCount(2);
-  for (const width of [page.viewportSize().width, 320]) {
+  for (const width of [page.viewportSize().width, 320, 375, 480, 600, 768]) {
     await page.setViewportSize({width, height: 900});
     const layout = await page.evaluate(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
@@ -545,7 +547,7 @@ test('card-shaped composer aligns with saved cards, plus opens picker, drop appe
 test('photo, title and actions share the top edge in editor and saved cards, including focus and mobile', async ({page}) => {
   await signIn(page); await addGift(page, 'Top edges', true);
   await expect(page.locator('#photo-help,.photo-help')).toHaveCount(0);
-  for (const width of [page.viewportSize().width, 320]) {
+  for (const width of [page.viewportSize().width, 320, 375, 480, 600, 768]) {
     await page.setViewportSize({width, height: 900});
     await page.getByRole('textbox', {name: 'Title', exact: true}).focus();
     const edges = await page.evaluate(() => {

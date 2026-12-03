@@ -193,3 +193,17 @@ body[data-hc-zoom-active] .medium-zoom-overlay{z-index:1000}
 .drawing[data-zoom-loading]::after,.drawing[data-zoom-error]::after{position:absolute;left:4px;right:4px;bottom:4px;padding:4px;border-radius:3px;background:#ffffffe6;color:#555;font-size:11px;text-align:center;pointer-events:none}
 .drawing[data-zoom-loading]::after{content:'Loading original…'}
 .drawing[data-zoom-error]::after{content:'Original unavailable · try again'}
+
+/* Keep the card/editor columns aligned while giving phone controls room to tap. */
+@media (max-width:600px){
+  main{padding:18px clamp(12px,4vw,22px) calc(76px + env(safe-area-inset-bottom))}
+  h1{margin-top:22px;font-size:clamp(32px,8vw,38px)}
+  .gift,#composer{grid-template-columns:clamp(68px,19vw,96px) minmax(0,1fr) 52px;gap:clamp(8px,2vw,12px);padding-block:20px}
+  .gift.no-photo{grid-template-columns:minmax(0,1fr) 52px}
+  .photo-field{min-height:90px}
+  #composer .composer-actions button,.home-signin{min-height:44px}
+  #composer input[name=price],#composer textarea[name=description],#composer .composer-links input,.name-entry input{font-size:16px}
+  .account-menu{bottom:calc(10px + env(safe-area-inset-bottom))}
+  .account-avatar{width:44px;height:44px}
+}
+@media (hover:none){#composer .photo-tile .photo-remove{opacity:1;pointer-events:auto}}
