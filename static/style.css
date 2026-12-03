@@ -208,8 +208,9 @@ body[data-hc-zoom-active] .medium-zoom-overlay{z-index:1000}
 }
 @media (hover:none){#composer .photo-tile .photo-remove{opacity:1;pointer-events:auto}}
 
-/* A long description must not turn a phone thumbnail into a vertical strip. */
+/* Mobile cards: full-width photo, then details and reservation. */
 @media (max-width:600px){
-  .gift .drawing{align-self:start;aspect-ratio:1;min-height:0;width:100%}
+  .gift:not(.no-photo){grid-template-columns:minmax(0,1fr) 54px}
+  .gift .drawing{grid-column:1/-1;align-self:start;aspect-ratio:16/9;min-height:0;width:100%}
   .drawing .product-photo{object-fit:contain}
 }

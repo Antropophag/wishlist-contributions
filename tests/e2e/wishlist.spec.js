@@ -442,7 +442,7 @@ test('marketplace photo stories fill the row, track hover zones, loop and zoom t
     content: gift.querySelector('.gift-content').getBoundingClientRect().height,
     overflow: document.documentElement.scrollWidth > innerWidth,
   }));
-  if (dimensions.mobile) expect(dimensions.drawing).toBeCloseTo(dimensions.width, 0);
+  if (dimensions.mobile) expect(dimensions.drawing).toBeCloseTo(dimensions.width * 9 / 16, 0);
   else expect(dimensions.drawing).toBeGreaterThanOrEqual(dimensions.content - 1);
   expect(dimensions.image).toBeCloseTo(dimensions.drawing, 0);
   expect(dimensions.overflow).toBe(false);
@@ -539,6 +539,7 @@ test('card-shaped composer aligns with saved cards, plus opens picker, drop appe
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
       return {
         editorPhoto: rect('.composer-media').left, savedPhoto: rect('.gift .drawing').left,
+        savedRight: rect('.gift').right, photoRight: rect('.gift .drawing').right,
         editorText: rect('.composer-content').left, savedText: rect('.gift-content').left,
         add: rect('.composer-actions').left, toggle: rect('.reservation-control').left,
         photosTop: rect('#photo-previews').top, dropBottom: rect('.photo-field').bottom,
@@ -546,8 +547,13 @@ test('card-shaped composer aligns with saved cards, plus opens picker, drop appe
       };
     });
     expect(layout.editorPhoto).toBeCloseTo(layout.savedPhoto, 0);
-    expect(layout.editorText).toBeCloseTo(layout.savedText, 0);
-    expect(layout.add).toBeCloseTo(layout.toggle, 0);
+    if (width <= 600) {
+      expect(layout.savedText).toBeCloseTo(layout.savedPhoto, 0);
+      expect(layout.photoRight).toBeCloseTo(layout.savedRight, 0);
+    } else {
+      expect(layout.editorText).toBeCloseTo(layout.savedText, 0);
+      expect(layout.add).toBeCloseTo(layout.toggle, 0);
+    }
     expect(layout.photosTop).toBeGreaterThanOrEqual(layout.dropBottom);
     expect(layout.overflow).toBe(false);
   }
@@ -569,6 +575,7 @@ test('photo, title and actions share the top edge in editor and saved cards, inc
       };
     });
     expect(Math.max(...edges.editor) - Math.min(...edges.editor)).toBeLessThan(1);
+    if (width <= 600) expect(edges.saved.shift()).toBeLessThan(edges.saved[0]);
     expect(Math.max(...edges.saved) - Math.min(...edges.saved)).toBeLessThan(1);
     expect(edges.focusOffset).toBeLessThanOrEqual(0);
     expect(edges.overflow).toBe(false);
@@ -909,7 +916,7 @@ test('gallery preloads previews, hides stale slides, retries failures and zooms 
   await page.keyboard.press('Escape');
   await expect(page.locator('body')).not.toHaveAttribute('data-hc-zoom-active');
   await expect(image).toHaveAttribute('src',photos[2].preview);
-  await expect(image).toHaveCSS('object-fit','cover');
+  await expect(image).toHaveCSS('object-fit', page.viewportSize().width <= 600 ? 'contain' : 'cover');
 });
 
 test('starting another original zoom clears only the previous gallery loading feedback', async ({page}) => {
