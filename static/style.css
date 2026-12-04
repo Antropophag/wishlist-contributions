@@ -240,8 +240,7 @@ body:has(#editor-sheet[open]){overflow:hidden}
 .reservation-switch:disabled{cursor:default}
 #owner-tip{width:max-content;max-width:min(250px,calc(100vw - 24px));padding:10px 14px;overflow-wrap:anywhere;font:13px/1.5 'Courier New',monospace}
 
-#link-help,#island-toggle{display:none}
-#editor-sheet #link-help{display:block;margin:0}
+#island-toggle{display:none}
 @media (max-width:600px){
   #save-progress{left:50%;top:max(10px,env(safe-area-inset-top));width:max-content;max-width:calc(100vw - 24px);max-height:45dvh;overflow:auto;padding:8px 14px;transform:translate(-50%,-120%);pointer-events:auto}
   #save-progress[data-open]{transform:translate(-50%,0)}
@@ -252,11 +251,13 @@ body:has(#editor-sheet[open]){overflow:hidden}
   #save-progress[data-state=saving]:has(#island-toggle[aria-expanded=false]) :is(#save-meter,#save-detail,.save-progress-actions){display:none}
 }
 .account-menu{flex-direction:column-reverse}
-#add-link,#link-help{display:block}
-#link-help{margin:4px 0}
-#link-error{color:#a52121;margin:4px 0}
-#link-error:empty{display:none}
-.field-caption{display:block;margin:10px 0 2px;color:#444;font:13px/1.4 'Courier New',monospace}
-#composer .composer-content :is(input,textarea)::placeholder{color:transparent}
 #composer .photo-source-label{font-size:13px;color:#444}
-@media(min-width:601px){.composer-content{position:relative}.field-caption[for="gift-Title"]{position:absolute;bottom:100%;margin:0 0 3px}}
+#composer .composer-content :is(input,textarea){border-radius:6px}
+#composer .composer-content :is(input,textarea)::placeholder{color:#777;opacity:1}
+#composer .composer-links{gap:0;--link-height:36px}
+#link-badges:not(:empty){margin-right:8px}
+#composer .composer-links input,#composer #add-link{box-sizing:border-box;height:var(--link-height);min-height:var(--link-height);border:1px solid #bbb}
+#composer .composer-links input{padding:0 10px;border-radius:6px 0 0 6px}
+#composer #add-link{display:block;width:var(--link-height);padding:0;border-left:0;border-radius:0 6px 6px 0;font:20px/1 monospace}
+#composer .composer-links input[aria-invalid=true]{outline:2px solid #b3261e;outline-offset:-2px}
+@media(max-width:600px){#composer .composer-links{--link-height:44px}#link-badges:not(:empty){margin:0 0 6px}}

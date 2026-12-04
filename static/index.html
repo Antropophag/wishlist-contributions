@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wishlist</title>
-<link rel="stylesheet" href="/static/style.css?v=sheet-motion2">
-<script src="/static/app.js?v=sheet-motion2" type="module"></script>
+<link rel="stylesheet" href="/static/style.css?v=link-control3">
+<script src="/static/app.js?v=link-control3" type="module"></script>
 </head>
 <body>
 <main>
@@ -26,12 +26,10 @@
       <div id="photo-previews" aria-label="Photo order" role="list"></div>
     </div>
     <div class="composer-content">
-      <label class="field-caption" for="gift-Title">Title</label><input id="gift-Title" aria-label="Title" name="title" placeholder="Title" required maxlength="120">
-      <label class="field-caption" for="gift-Price">Price</label><input id="gift-Price" aria-label="Price" name="price" placeholder="Price" maxlength="40">
-      <label class="field-caption" for="gift-Description">Description</label><textarea id="gift-Description" aria-label="Description" name="description" placeholder="Description" maxlength="400" rows="2"></textarea>
-      <label class="field-caption" for="gift-Link">Link</label><div class="composer-links"><div id="link-badges" aria-label="Added links"></div><input aria-describedby="link-help link-error" id="gift-Link" aria-label="Link" name="links" placeholder="Link" autocomplete="off" type="text"><button id="add-link" type="button" title="Add link" aria-label="Add link">+</button></div>
-      <p id="link-error" role="alert"></p>
-      <p id="link-help" class="hint">Paste a link and tap +. Tap a badge to edit its URL.</p>
+      <input id="gift-Title" aria-label="Title" name="title" placeholder="Title" required maxlength="120">
+      <input id="gift-Price" aria-label="Price" name="price" placeholder="Price" maxlength="40">
+      <textarea id="gift-Description" aria-label="Description" name="description" placeholder="Description" maxlength="400" rows="2"></textarea>
+      <div class="composer-links"><div id="link-badges" aria-label="Added links"></div><input spellcheck="false" inputmode="url" id="gift-Link" aria-label="Link" name="links" placeholder="Link" autocomplete="off" type="text"><button id="add-link" type="button" title="Add link" aria-label="Add link">+</button></div>
     </div>
     <div class="composer-actions"><button type="submit">Add</button><button id="cancel-edit" type="button" hidden>Cancel</button><button id="delete-item" class="danger" type="button" hidden>Delete gift</button></div>
     <div id="save-progress" aria-label="Saving progress" hidden>

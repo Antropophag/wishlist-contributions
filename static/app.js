@@ -507,7 +507,7 @@ function resetComposer() {
   form.reset(); delete form.dataset.id; composerLinks = []; renderLinkBadges();
   clearPreview(); form.querySelector('[type=submit]').textContent = 'Add';
   for (const id of ['cancel-edit', 'delete-item']) $('#' + id).hidden = true;
-  $('#composer-error').textContent = ''; $('#link-error').textContent = ''; resizeComposerText();
+  $('#composer-error').textContent = ''; field('links').removeAttribute('aria-invalid'); resizeComposerText();
 }
 function setComposerBusy(busy) {
   composerBusy = busy;
@@ -519,6 +519,7 @@ $('#cancel-edit').onclick = () => {
   resetComposer(); closeSheet();
 };
 function openSaveProgress() {
+  delete $('#save-progress').dataset.linkNotice;
   for (const timer of progressTimers) clearTimeout(timer);
   progressTimers = [];
   $('#island-toggle').setAttribute('aria-expanded', 'false');
@@ -682,16 +683,32 @@ function renderLinkBadges() {
   }));
   $('#link-badges').scrollLeft = $('#link-badges').scrollWidth;
 }
+function linkProblem(url) {
+  if (url.length > 2048) return 'Each link must be 2048 characters or fewer.';
+  if (url && (!/^https?:\/\/[^\s]+$/i.test(url) || !service(url))) return 'Enter a valid URL starting with http:// or https://.';
+  return '';
+}
+function clearLinkNotice() {
+  if ($('#save-progress').dataset.linkNotice === 'true') {
+    delete $('#save-progress').dataset.linkNotice;
+    $('#save-progress').hidden = true; delete $('#save-progress').dataset.open;
+    $('#notice').textContent = '';
+  }
+}
+field('links').oninput = () => {
+  field('links').setAttribute('aria-invalid', String(Boolean(linkProblem(field('links').value.trim()))));
+  clearLinkNotice();
+};
 function commitLinks(value = field('links').value) {
   const values = value.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
-  if (values.some(url => url.length > 2048)) { $('#link-error').textContent = 'Each link must be 2048 characters or fewer.'; return false; }
-  if (values.some(url => !service(url))) {
-    $('#link-error').textContent = 'Links must start with http:// or https://.'; return false;
-  }
   const next = [...new Set([...composerLinks, ...values])];
-  if (next.length > 20) { $('#link-error').textContent = 'Use no more than 20 links.'; return false; }
-  composerLinks = next; field('links').value = ''; renderLinkBadges();
-  $('#link-error').textContent = ''; return true;
+  const problem = values.map(linkProblem).find(Boolean) || (next.length > 20 && 'Use no more than 20 links.');
+  if (problem) {
+    field('links').setAttribute('aria-invalid', 'true'); showNotice(problem);
+    $('#save-progress').dataset.linkNotice = 'true'; return false;
+  }
+  clearLinkNotice(); field('links').removeAttribute('aria-invalid');
+  composerLinks = next; field('links').value = ''; renderLinkBadges(); return true;
 }
 field('links').onkeydown = event => {
   if (event.isComposing || composerBusy) return;

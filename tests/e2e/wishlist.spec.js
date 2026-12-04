@@ -180,7 +180,7 @@ test('invalid links and invalid image show recoverable errors', async ({page}) =
   await page.getByRole('textbox', {name: 'Title', exact: true}).fill('Validation');
   await page.getByRole('textbox', {name: 'Link', exact: true}).fill('javascript:alert(1)');
   await page.getByRole('button', {name: 'Add', exact: true}).click();
-  await expect(page.locator('#link-error')).toContainText('http://');
+  await expect(page.locator('#notice')).toContainText('http://');
   await expect(page.locator('.gift')).toHaveCount(0);
   await page.getByRole('textbox', {name: 'Link', exact: true}).fill('');
   await page.getByLabel('Photo', {exact: true}).setInputFiles({name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('not an image')});
@@ -638,7 +638,7 @@ test('Enter turns links into left badges, narrows input, edits/removes and prese
   await input.fill('https://example.com/two'); await input.press('Enter');
   await expect(page.locator('#link-badges button')).toHaveCount(2);
   await input.fill('javascript:alert(1)'); await input.press('Enter');
-  await expect(page.locator('#link-error')).toContainText('http://');
+  await expect(page.locator('#notice')).toContainText('http://');
   await expect(page.locator('#link-badges button')).toHaveCount(2);
   await input.fill('');
   await page.getByRole('button', {name: 'Edit link https://ozon.ru/product/one', exact: true}).click();
@@ -998,7 +998,12 @@ test('editor review: draft, link length, unsupported files and account navigatio
     await expect(title).toHaveValue('Draft');
   }
   await page.locator('[name=links]').fill('https://example.com/' + 'a'.repeat(2048));
-  await page.locator('#add-link').click(); await expect(page.locator('#link-error')).toContainText('2048');
+  await expect(page.locator('[name=links]')).toHaveAttribute('aria-invalid','true');
+  expect((await page.locator('#add-link').boundingBox()).height).toBeCloseTo((await page.locator('[name=links]').boundingBox()).height, 1);
+  await page.locator('#add-link').click(); await expect(page.locator('#notice')).toContainText('2048');
+  await page.locator('[name=links]').fill('https://example.com');
+  await expect(page.locator('[name=links]')).toHaveAttribute('aria-invalid','false');
+  await expect(page.locator('#save-progress')).toBeHidden();
   await page.getByLabel('Photo', {exact:true}).setInputFiles({name:'notes.txt', mimeType:'text/plain', buffer:Buffer.from('notes')});
   await expect(page.locator('#photo-input-status')).toContainText('notes.txt');
   await expect(page.locator('.photo-tile')).toHaveCount(0);
