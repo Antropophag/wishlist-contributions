@@ -703,9 +703,11 @@ test('editing upload can be stopped and resumed without losing selected files or
   await page.route('**/api/items/*/images/*', async route => { await gate; await route.continue().catch(() => {}); });
   await page.getByRole('button', {name: 'Save', exact: true}).click();
   await expect(page.locator('#save-status')).toContainText('0 of 4');
+  await expect(page.locator('.save-spinner')).toBeVisible();
   if (page.viewportSize().width <= 600) await page.getByRole('button', {name:'Upload details'}).click();
   await page.getByRole('button', {name: 'Stop saving', exact: true}).click();
   await expect(page.locator('#save-status')).toHaveText('Saving stopped');
+  await expect(page.locator('.save-spinner')).toBeHidden();
   await expect(page.locator('#composer [type=submit]')).toHaveText('Save');
   await expect(page.locator('#composer [type=submit]')).toBeEnabled();
   await expect(page.locator('.photo-tile')).toHaveCount(5);
@@ -1005,6 +1007,10 @@ test('editor review: draft, link length, unsupported files and account navigatio
   await expect(page.locator('[name=links]')).toHaveAttribute('aria-invalid','true');
   expect((await page.locator('#add-link').boundingBox()).height).toBeCloseTo((await page.locator('[name=links]').boundingBox()).height, 1);
   await page.locator('#add-link').click(); await expect(page.locator('#notice')).toContainText('2048');
+  await expect(page.locator('.save-spinner')).toBeHidden();
+  await expect(page.locator('#save-meter')).toBeHidden();
+  await expect(page.locator('#save-progress')).toBeHidden({timeout:6000});
+  await expect(page.locator('[name=links]')).toHaveAttribute('aria-invalid','true');
   await page.locator('[name=links]').fill('https://example.com');
   await expect(page.locator('[name=links]')).toHaveAttribute('aria-invalid','false');
   await expect(page.locator('#save-progress')).toBeHidden();

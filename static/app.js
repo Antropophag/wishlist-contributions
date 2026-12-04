@@ -301,12 +301,27 @@ function setAccount(user) {
   };
   options.append(ownList, logout); menu.append(avatar, options); $('#account-slot').replaceChildren(menu);
 }
-function showNotice(message) {
+function showNotice(message, {duration = 0, source = ''} = {}) {
+  const island = $('#save-progress');
+  if (!message) {
+    $('#notice').textContent = '';
+    if (island.dataset.state === 'notice') hideIsland();
+    return;
+  }
+  openSaveProgress(); island.dataset.state = 'notice'; island.dataset.source = source;
   $('#notice').textContent = message;
-  if (!message) return;
-  openSaveProgress(); $('#save-progress').dataset.state = 'error';
-  saveStatus('Could not finish', ''); $('#save-elapsed').textContent = '';
-  $('#stop-saving').hidden = true; $('#dismiss-progress').hidden = false;
+  $('#dismiss-progress').hidden = Boolean(duration);
+  if (duration) progressTimers.push(setTimeout(dismissIsland, duration));
+}
+function hideIsland() {
+  const island = $('#save-progress');
+  for (const timer of progressTimers) clearTimeout(timer);
+  progressTimers = []; island.hidden = true; delete island.dataset.open;
+  delete island.dataset.source; $('#notice').textContent = '';
+}
+function dismissIsland() {
+  delete $('#save-progress').dataset.open;
+  progressTimers.push(setTimeout(hideIsland, 350));
 }
 async function load() {
   hideOwnerTip();
@@ -519,7 +534,7 @@ $('#cancel-edit').onclick = () => {
   resetComposer(); closeSheet();
 };
 function openSaveProgress() {
-  delete $('#save-progress').dataset.linkNotice;
+  delete $('#save-progress').dataset.source;
   for (const timer of progressTimers) clearTimeout(timer);
   progressTimers = [];
   $('#island-toggle').setAttribute('aria-expanded', 'false');
@@ -573,7 +588,7 @@ $('#stop-saving').onclick = () => saveController?.abort();
 $('#island-toggle').onclick = event => {
   const button = event.currentTarget; button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
 };
-$('#dismiss-progress').onclick = () => { delete $('#save-progress').dataset.open; progressTimers.push(setTimeout(() => { $('#save-progress').hidden = true; }, 350)); };
+$('#dismiss-progress').onclick = dismissIsland;
 addEventListener('beforeunload', event => { if (saveController) { event.preventDefault(); event.returnValue = ''; } });
 form.onsubmit = async event => {
   event.preventDefault(); if (composerBusy) return;
@@ -689,11 +704,7 @@ function linkProblem(url) {
   return '';
 }
 function clearLinkNotice() {
-  if ($('#save-progress').dataset.linkNotice === 'true') {
-    delete $('#save-progress').dataset.linkNotice;
-    $('#save-progress').hidden = true; delete $('#save-progress').dataset.open;
-    $('#notice').textContent = '';
-  }
+  if ($('#save-progress').dataset.source === 'links') hideIsland();
 }
 field('links').oninput = () => {
   field('links').setAttribute('aria-invalid', String(Boolean(linkProblem(field('links').value.trim()))));
@@ -704,8 +715,7 @@ function commitLinks(value = field('links').value) {
   const next = [...new Set([...composerLinks, ...values])];
   const problem = values.map(linkProblem).find(Boolean) || (next.length > 20 && 'Use no more than 20 links.');
   if (problem) {
-    field('links').setAttribute('aria-invalid', 'true'); showNotice(problem);
-    $('#save-progress').dataset.linkNotice = 'true'; return false;
+    field('links').setAttribute('aria-invalid', 'true'); showNotice(problem, {duration: 3500, source: 'links'}); return false;
   }
   clearLinkNotice(); field('links').removeAttribute('aria-invalid');
   composerLinks = next; field('links').value = ''; renderLinkBadges(); return true;
