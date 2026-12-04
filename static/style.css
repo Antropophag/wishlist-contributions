@@ -120,14 +120,12 @@ body[data-hc-zoom-active] .medium-zoom-overlay{z-index:1000}
 /* Shared top edge: no baseline shifts, action padding or outlying focus rings. */
 .gift-title{align-items:flex-start}
 .reservation-control,.composer-actions{padding-top:0}
-#composer input[name=title]:focus-visible{outline-offset:-2px}
 #composer .composer-actions button:focus-visible{outline-offset:-2px}
 .composer-links{display:flex;align-items:center;gap:8px;min-width:0;margin-top:12px}
 #link-badges{display:flex;align-items:center;gap:6px;max-width:65%;overflow-x:auto;flex:none;scrollbar-width:thin}
 #link-badges:empty{display:none}
 #composer #link-badges .link-badge{width:30px;height:30px;min-width:30px;min-height:30px;padding:0;border:1px solid #ddd;border-radius:50%;background:#f7f7f7;font:12px/1 'Courier New',monospace;overflow:hidden}
 #composer .composer-links input{flex:1;min-width:0;width:0;font:12px/1.5 'Courier New',monospace;margin:0;overflow:visible}
-#composer .composer-links input:focus-visible{outline-offset:1px}
 @media(max-width:480px){
   .gift{grid-template-columns:76px minmax(0,1fr) 46px;gap:10px}
   .drawing{grid-row:auto}
@@ -227,8 +225,7 @@ body:has(#editor-sheet[open]){overflow:hidden}
 #editor-sheet #composer>div{width:100%}
 #editor-sheet .photo-field{aspect-ratio:auto;height:96px}
 #editor-sheet #photo-previews{grid-template-columns:repeat(auto-fill,minmax(54px,1fr))}
-#editor-sheet #composer .composer-content :is(input,textarea){padding:10px 0;font-size:16px}
-#editor-sheet #composer input[name=title]:focus-visible{outline-offset:3px}
+#editor-sheet #composer .composer-content :is(input,textarea){padding-block:10px;font-size:16px}
 #editor-sheet .composer-links{flex-wrap:wrap}#editor-sheet #link-badges{max-width:100%;flex-basis:100%}
 #editor-sheet #add-link{display:block;width:44px;height:44px;padding:0;border-radius:4px;font:20px 'Courier New',monospace}
 #editor-sheet .composer-actions{flex-direction:row;flex-wrap:wrap}#editor-sheet .composer-actions button{flex:1;font-size:15px}
@@ -252,12 +249,15 @@ body:has(#editor-sheet[open]){overflow:hidden}
 }
 .account-menu{flex-direction:column-reverse}
 #composer .photo-source-label{font-size:13px;color:#444}
-#composer .composer-content :is(input,textarea){border-radius:6px}
+#composer .composer-content :is(input,textarea):focus{outline:none}
+#composer .composer-content :is([name=title],[name=price]){padding-inline:4px;border-bottom:1px solid transparent;cursor:text}
+#composer .composer-content :is([name=title],[name=price]):focus{border-bottom-color:#777}
+#composer .composer-content textarea{border:1px solid #bbb;border-radius:4px;padding:8px 10px}
 #composer .composer-content :is(input,textarea)::placeholder{color:#777;opacity:1}
 #composer .composer-links{gap:0;--link-height:36px}
 #link-badges:not(:empty){margin-right:8px}
 #composer .composer-links input,#composer #add-link{box-sizing:border-box;height:var(--link-height);min-height:var(--link-height);border:1px solid #bbb}
-#composer .composer-links input{padding:0 10px;border-radius:6px 0 0 6px}
-#composer #add-link{display:block;width:var(--link-height);padding:0;border-left:0;border-radius:0 6px 6px 0;font:20px/1 monospace}
-#composer .composer-links input[aria-invalid=true]{outline:2px solid #b3261e;outline-offset:-2px}
+#composer .composer-links input{padding:0 10px;border-radius:4px 0 0 4px}
+#composer #add-link{display:block;width:var(--link-height);padding:0;border-left:0;border-radius:0 4px 4px 0;font:20px/1 monospace}
+#composer .composer-links input[aria-invalid=true]{border-color:#b3261e}
 @media(max-width:600px){#composer .composer-links{--link-height:44px}#link-badges:not(:empty){margin:0 0 6px}}

@@ -779,7 +779,7 @@ photoDrop.ondragleave = () => photoDrop.classList.remove('is-dragover');
 photoDrop.ondrop = event => { event.preventDefault(); photoDrop.classList.remove('is-dragover'); addPhotos([...event.dataTransfer.files]); };
 function resizeComposerText() {
   for (const textarea of form.querySelectorAll('textarea')) {
-    textarea.style.height = 'auto'; textarea.style.height = textarea.scrollHeight + 'px';
+    textarea.style.height = 'auto'; textarea.style.height = (textarea.scrollHeight + textarea.offsetHeight - textarea.clientHeight) + 'px';
   }
 }
 field('description').addEventListener('input', resizeComposerText);

@@ -602,7 +602,7 @@ test('photo, title and actions share the top edge in editor and saved cards, inc
       return {
         editor: ['.photo-field', '#composer [name=title]', '.composer-actions button[type=submit]'].map(top),
         saved: ['.gift .drawing', '.gift h2', '.gift .reservation-switch', '.gift .edit-item', '.gift .delete-item'].map(top),
-        focusOffset: parseFloat(getComputedStyle(document.querySelector('#composer [name=title]')).outlineOffset),
+        underline: getComputedStyle(document.querySelector('#composer [name=title]')).borderBottomColor,
         overflow: document.documentElement.scrollWidth > innerWidth,
       };
     });
@@ -610,8 +610,7 @@ test('photo, title and actions share the top edge in editor and saved cards, inc
     else expect(Math.max(...edges.editor) - Math.min(...edges.editor)).toBeLessThan(1);
     if (width <= 600) expect(edges.saved.shift()).toBeLessThan(edges.saved[0]);
     expect(Math.max(...edges.saved) - Math.min(...edges.saved)).toBeLessThan(1);
-    if (width <= 600) expect(edges.focusOffset).toBeGreaterThan(0);
-    else expect(edges.focusOffset).toBeLessThanOrEqual(0);
+    expect(edges.underline).toBe('rgb(119, 119, 119)');
     expect(edges.overflow).toBe(false);
   }
 });
@@ -620,7 +619,11 @@ test('Enter turns links into left badges, narrows input, edits/removes and prese
   const username = await signIn(page);
   await page.getByRole('textbox', {name: 'Title', exact: true}).fill('Link badges');
   const input = page.getByRole('textbox', {name: 'Link', exact: true});
-  const before = (await input.boundingBox()).width;
+  const description = await page.locator('[name=description]').boundingBox();
+  const empty = await input.boundingBox(), plus = await page.locator('#add-link').boundingBox();
+  expect(empty.x).toBeCloseTo(description.x, 0);
+  expect(plus.x + plus.width).toBeCloseTo(description.x + description.width, 0);
+  const before = empty.width;
   await input.fill('https://ozon.ru/product/one');
   const mobile = page.viewportSize().width <= 600;
   if (mobile) await page.locator('#add-link').click(); else await input.press('Enter');
@@ -632,6 +635,7 @@ test('Enter turns links into left badges, narrows input, edits/removes and prese
   await expect(page.locator('#link-badges button')).toHaveCount(2);
   if (!mobile) expect((await input.boundingBox()).width).toBeLessThan(afterOne);
   const inputRect = await input.boundingBox(); const badgeRect = await page.locator('#link-badges').boundingBox();
+  expect((await page.locator('#link-badges button').first().boundingBox()).x).toBeCloseTo(description.x, 0);
   if (mobile) expect(badgeRect.y + badgeRect.height).toBeLessThanOrEqual(inputRect.y);
   else expect(badgeRect.x + badgeRect.width).toBeLessThanOrEqual(inputRect.x);
   await expect(page.locator('.gift')).toHaveCount(0);
