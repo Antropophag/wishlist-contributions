@@ -1153,3 +1153,22 @@ test('late wishlist and saved-list JSON cannot overwrite newer loads or a 404', 
   await expect(page.locator('#saved-list a')).toHaveCount(1);
   await expect(page.locator('#saved-list a')).toHaveAttribute('href', '/new-friend');
 });
+
+test('a previous wishlist load cannot clear a newer save notice', async ({page}) => {
+  const friend = await signIn(page);
+  await page.context().clearCookies();
+  await signIn(page);
+  await page.goto('/' + friend);
+  await expect(page.getByRole('button', {name: 'Save wishlist', exact: true})).toBeVisible();
+  await page.clock.install();
+  await page.getByRole('button', {name: 'Save wishlist', exact: true}).click();
+  await expect(page.locator('#save-wishlist-status')).toHaveText('Wishlist saved.');
+  await page.clock.runFor(2000);
+  await page.evaluate(() => document.querySelector('#retry').onclick());
+  await page.getByRole('button', {name: 'Remove from saved'}).click();
+  await expect(page.locator('#save-wishlist-status')).toHaveText('Removed from saved.');
+  await page.clock.runFor(1000);
+  await expect(page.locator('#save-wishlist-status')).toHaveText('Removed from saved.');
+  await page.clock.runFor(2000);
+  await expect(page.locator('#save-wishlist-status')).toHaveText('');
+});

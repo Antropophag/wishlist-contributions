@@ -296,11 +296,16 @@ addEventListener('keydown', event => {
     $('#saved-wishlists summary').focus();
   }
 });
+let savedNoticeTimer;
+function clearSavedNotice() {
+  clearTimeout(savedNoticeTimer);
+  savedNoticeTimer = undefined;
+  $('#save-wishlist-status').textContent = '';
+}
 function setWishlistSaving(data) {
-  let noticeTimer;
+  clearSavedNotice();
   const button = $('#save-wishlist');
   $('#wishlist-actions').hidden = !data.can_save;
-  $('#save-wishlist-status').textContent = '';
   button.disabled = false;
   const update = () => {
     const label = data.saved ? 'Remove from saved' : 'Save wishlist';
@@ -310,7 +315,7 @@ function setWishlistSaving(data) {
   };
   update();
   button.onclick = async () => {
-    clearTimeout(noticeTimer);
+    clearSavedNotice();
     button.disabled = true;
     $('#save-wishlist-status').textContent = data.saved ? 'Removing…' : 'Saving…';
     try {
@@ -319,7 +324,7 @@ function setWishlistSaving(data) {
       data.saved = (await response.json()).saved;
       update();
       $('#save-wishlist-status').textContent = data.saved ? 'Wishlist saved.' : 'Removed from saved.';
-      noticeTimer = setTimeout(() => { $('#save-wishlist-status').textContent = ''; }, 3000);
+      savedNoticeTimer = setTimeout(clearSavedNotice, 3000);
       void loadSavedWishlists();
     } catch { $('#save-wishlist-status').textContent = 'Could not update saved wishlists. Please try again.'; }
     finally { button.disabled = false; }
@@ -391,6 +396,7 @@ function dismissIsland() {
 }
 async function load(parent = null) {
   hideOwnerTip();
+  clearSavedNotice();
   $('#wishlist-actions').hidden = true;
   const version = ++loadVersion;
   $('#empty').hidden = true; $('#retry').hidden = true;

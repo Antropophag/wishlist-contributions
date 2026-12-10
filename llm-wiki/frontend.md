@@ -106,3 +106,8 @@ overlays content and closes on Escape or an outside click without taking up
 vertical space. Success feedback disappears after three seconds. Failed writes
 preserve the previous button state; retrying is safe. Public viewing does not
 depend on bookmark loading. Names use textContent and links encode usernames.
+
+The bookmark notice timer is shared by the status element and cleared when a
+wishlist load starts or rebinds the save control. A timer from an earlier load
+cannot erase the next success message. A Playwright clock regression verifies
+the new message remains visible for its full three-second lifetime.
