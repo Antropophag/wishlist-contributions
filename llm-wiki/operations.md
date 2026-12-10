@@ -186,3 +186,7 @@ image-optimizer contracts и Python/npm dependency audits — успешно.
 скрытие кнопки после 404 и список закладок. Все 4 профиля проходят. Проверена
 чувствительность теста: удаление каждого post-JSON version guard по отдельности
 даёт ожидаемую ошибку old/new owner; production guards не изменялись.
+
+PR #2 follow-up: injected SQLite commit failures reproduced false HTTP 200 on
+both bookmark mutations. Explicit pre-response commits fix this; both regression
+cases pass.

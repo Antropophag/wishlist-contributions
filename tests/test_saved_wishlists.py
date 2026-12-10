@@ -1,5 +1,7 @@
 import base64
 import json
+import sqlite3
+import pytest
 from concurrent.futures import ThreadPoolExecutor
 
 from fastapi.testclient import TestClient
@@ -9,8 +11,8 @@ from app.db import connect
 from app.main import app, db
 
 
-def account(sub):
-    client = TestClient(app)
+def account(sub, **kwargs):
+    client = TestClient(app, **kwargs)
     payload = base64.b64encode(json.dumps({'sub': sub}).encode())
     client.cookies.set('session', TimestampSigner('test').sign(payload).decode())
     return client
@@ -77,3 +79,29 @@ def test_saved_list_migration_preserves_existing_data_and_is_repeatable(tmp_path
         assert connection.execute('SELECT username FROM users').fetchone()[0] == 'Old'
         assert connection.execute('SELECT COUNT(*) FROM saved_wishlists').fetchone()[0] == 0
         connection.close()
+
+
+@pytest.mark.parametrize('method', ['put', 'delete'])
+def test_failed_commit_never_reports_saved_success(monkeypatch, method):
+    import app.main as main
+    seed()
+    if method == 'delete':
+        with account('alice') as client:
+            assert client.put('/api/saved-wishlists/\u0411\u043e\u0431').status_code == 200
+    original_connect = main.connect
+
+    class FailingCommit:
+        def __init__(self, connection):
+            self.connection = connection
+
+        def __getattr__(self, name):
+            return getattr(self.connection, name)
+
+        def commit(self):
+            raise sqlite3.OperationalError('simulated commit failure')
+
+    monkeypatch.setattr(main, 'connect', lambda *args, **kwargs: FailingCommit(original_connect(*args, **kwargs)))
+    with account('alice', raise_server_exceptions=False) as client:
+        response = getattr(client, method)('/api/saved-wishlists/\u0411\u043e\u0431')
+        assert response.status_code == 503
+    assert db.execute('SELECT COUNT(*) FROM saved_wishlists').fetchone()[0] == (1 if method == 'delete' else 0)

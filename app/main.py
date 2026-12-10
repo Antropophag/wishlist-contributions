@@ -349,6 +349,7 @@ def save_wishlist(username: str, request: Request, db=Depends(get_db)):
     if user["id"] == owner["id"]:
         raise HTTPException(400, "Your wishlist is already available in your account")
     db.execute("INSERT INTO saved_wishlists(user_id, owner_id) VALUES (?, ?) ON CONFLICT(user_id, owner_id) DO NOTHING", (user["id"], owner["id"]))
+    db.commit()
     return {"saved": True}
 
 
@@ -358,6 +359,7 @@ def unsave_wishlist(username: str, request: Request, db=Depends(get_db)):
     owner = lookup(db, 'users', username)
     if owner:
         db.execute("DELETE FROM saved_wishlists WHERE user_id = ? AND owner_id = ?", (user["id"], owner["id"]))
+    db.commit()
     return {"saved": False}
 
 

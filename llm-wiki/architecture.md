@@ -99,3 +99,8 @@ DELETE закладки намеренно возвращает `200 {saved:fals
 существования списка. Для проверки существования используется GET wishlist
 (404), а PUT отсутствующего владельца отклоняется. Такой контракт позволяет
 безопасно повторять удаление после потери ответа.
+
+PUT/DELETE saved-wishlist handlers explicitly commit before returning success.
+Request-scoped dependency cleanup alone runs too late to replace an already-sent
+200 response if commit fails. Both mutation paths now return 503 on a database
+commit failure; rollback preserves the previous bookmark state.
