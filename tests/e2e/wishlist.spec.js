@@ -1301,3 +1301,23 @@ test('current wishlist bookmark is an icon-only contextual action with a tooltip
   await expect(page.locator('#wishlist-actions')).toBeHidden();
   if (page.viewportSize().width <= 600) await expect(page.locator('#open-editor')).toBeVisible();
 });
+
+test('confirmed bookmark deletion survives a failed refresh without removing other links', async ({page}) => {
+  const first = await signIn(page);
+  await page.context().clearCookies();
+  const second = await signIn(page);
+  await page.context().clearCookies();
+  await signIn(page);
+  for (const friend of [first, second]) expect((await page.request.put('/api/saved-wishlists/' + friend)).ok()).toBe(true);
+  await page.goto('/' + first);
+  await openSavedWishlists(page);
+  await expect(page.locator('#saved-list a')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await page.route('**/api/saved-wishlists', route => route.fulfill({status: 503, json: {detail: 'Unavailable'}}));
+  await page.getByRole('button', {name: 'Remove from saved', exact: true}).click();
+  await expect(page.locator('#save-wishlist-status')).toHaveText('Removed from saved.');
+  await openSavedWishlists(page);
+  await expect(page.locator('#retry-saved')).toBeVisible();
+  await expect(page.locator('#saved-list a')).toHaveCount(1);
+  await expect(page.locator('#saved-list a')).toHaveAttribute('href', '/' + second);
+});

@@ -98,36 +98,31 @@ mobile Chromium/WebKit. Snapshot1e5e35b:40scenarios ×4 =160checks.
 
 Dynamic Island: только активное сохранение показывает spinner. Для текстовых уведомлений `showNotice(message, {duration, source})`: без duration закрывается вручную, ошибка ссылки исчезает через 3,5 с.
 
-Saved wishlists (issue #1): signed-in visitors can use `Save wishlist` /
-`Remove from saved` on another user's page. The controls and `Saved wishlists`
-dropdown sit beside the wordmark, with private links and loading/empty/error
-states plus Retry. Narrow screens use SVG icons with accessible names. The list
-overlays content and closes on Escape or an outside click without taking up
-vertical space. Success feedback disappears after three seconds. Failed writes
-preserve the previous button state; retrying is safe. Public viewing does not
-depend on bookmark loading. Names use textContent and links encode usernames.
+Saved wishlists (issue #1): browsing bookmarks is the second signed-in profile
+menu entry, immediately after My wishlist in visual and keyboard order. Names
+use textContent and links encode usernames. Loading, empty, error, and Retry
+states stay within the list; public viewing does not depend on bookmark loading.
 
-The bookmark notice timer is shared by the status element and cleared when a
-wishlist load starts or rebinds the save control. A timer from an earlier load
-cannot erase the next success message. A Playwright clock regression verifies
-the new message remains visible for its full three-second lifetime.
+On desktop, hover, focus, click, or an arrow key opens a flyout beside the profile
+menu. A cancellable pointer-leave delay permits diagonal movement into the list.
+ArrowRight returns focus to the entry; Escape closes the profile menu. Short
+lists use natural height. Long lists scroll at about eight 44px rows, capped by
+available viewport space. Both surfaces share a shadow token.
 
-Profile-navigation review: Saved wishlists is now the second signed-in profile
-menu entry, immediately after My wishlist in DOM and visual order. Browsing
-bookmarks no longer uses a header control; the contextual save action remains
-separate. Keyboard ordering is covered, including WebKit's full keyboard-access
-Alt+Tab convention.
 On mobile, Saved wishlists closes the profile menu and opens a native bottom
 sheet. The list scrolls internally while its close button remains reachable.
 Close, Escape, and backdrop dismissal return focus to the profile control.
 Both two-entry and twenty-entry lists are covered in mobile browser tests.
-Desktop Saved wishlists opens a flyout beside the profile menu on hover, focus,
-click, or an arrow key. A short cancellable pointer-leave delay permits diagonal
-movement into the list. ArrowRight returns focus to the entry; Escape closes the
-profile menu. Short lists use natural height; long lists scroll at about eight
-44px rows, capped by available viewport space. Both surfaces share a shadow token.
-The current-wishlist action is icon-only at all widths, with an accessible name,
-pressed state, and hover/keyboard-focus tooltip. On desktop it is centered with
-the wordmark and aligned to the gift-list edge. On mobile it is a round control
-in the shared bottom action area beside Add when both are present. Add remains
-owner-only; viewing a friend's wishlist never exposes the editor action.
+
+The current-wishlist action is separate and icon-only at all widths, with an
+accessible name, pressed state, and hover/keyboard-focus tooltip. On desktop it
+is centered with the wordmark and aligned to the gift-list edge. On mobile it is
+a round control in the shared bottom action area beside Add when both are
+present. Add remains owner-only; friends' pages never expose the editor action.
+
+Failed writes preserve the previous toggle state. After a successful DELETE,
+the matching link is removed locally before refreshing, preserving other links
+even if the follow-up GET fails. A two-bookmark regression verifies this case.
+The shared notice timer is cleared when loading or rebinding a wishlist, so an
+earlier load cannot erase the next success message. A Playwright clock test
+verifies the full three-second lifetime. Stale JSON guards protect list loads.

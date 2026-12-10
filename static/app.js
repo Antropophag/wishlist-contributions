@@ -343,6 +343,12 @@ function setWishlistSaving(data) {
       const response = await fetch('/api/saved-wishlists/' + encodeURIComponent(data.owner.username), {method: data.saved ? 'DELETE' : 'PUT'});
       if (!response.ok) throw new Error();
       data.saved = (await response.json()).saved;
+      if (!data.saved) {
+        const removedHref = '/' + encodeURIComponent(data.owner.username);
+        for (const link of document.querySelectorAll('#saved-list a')) {
+          if (link.getAttribute('href') === removedHref) link.closest('li').remove();
+        }
+      }
       update();
       $('#save-wishlist-status').textContent = data.saved ? 'Wishlist saved.' : 'Removed from saved.';
       savedNoticeTimer = setTimeout(clearSavedNotice, 3000);
