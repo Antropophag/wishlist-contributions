@@ -126,3 +126,8 @@ even if the follow-up GET fails. A two-bookmark regression verifies this case.
 The shared notice timer is cleared when loading or rebinding a wishlist, so an
 earlier load cannot erase the next success message. A Playwright clock test
 verifies the full three-second lifetime. Stale JSON guards protect list loads.
+The mobile saved-list sheet shares the editor's `sheet-rise` entrance (160ms,
+cubic-bezier(.2,.8,.2,1)) on every open, including reopening from the profile.
+The shared rule applies only with no reduced-motion preference. The desktop
+flyout has no entrance animation. Motion tests cover repeated opens and reduced
+motion; scrolling geometry is measured after the entrance finishes.

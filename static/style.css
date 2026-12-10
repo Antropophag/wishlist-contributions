@@ -233,7 +233,7 @@ body:has(#editor-sheet[open]){overflow:hidden}
 #editor-sheet .composer-links{flex-wrap:wrap}#editor-sheet #link-badges{max-width:100%;flex-basis:100%}
 #editor-sheet #add-link{display:block;width:44px;height:44px;padding:0;border-radius:4px;font:20px 'Courier New',monospace}
 #editor-sheet .composer-actions{flex-direction:row;flex-wrap:wrap}#editor-sheet .composer-actions button{flex:1;font-size:15px}
-@media(prefers-reduced-motion:no-preference){#editor-sheet[open]{animation:sheet-rise 160ms cubic-bezier(.2,.8,.2,1)}@keyframes sheet-rise{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}}
+@media(prefers-reduced-motion:no-preference){#editor-sheet[open],#saved-sheet[open]{animation:sheet-rise 160ms cubic-bezier(.2,.8,.2,1)}@keyframes sheet-rise{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}}
 #editor-sheet #photo-previews:empty{display:none}
 #editor-sheet #composer-error{width:100%}
 .reservation-switch[data-reserved]{background:#333;cursor:help}

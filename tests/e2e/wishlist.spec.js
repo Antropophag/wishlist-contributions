@@ -1211,6 +1211,7 @@ test('mobile saved lists use a scrolling sheet and restore profile focus', async
     const panel = page.locator('#saved-wishlists');
     const scrolls = await panel.evaluate(node => node.scrollHeight > node.clientHeight);
     expect(scrolls).toBe(count === 20);
+    await sheet.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)));
     const before = await page.locator('#close-saved-sheet').boundingBox();
     await panel.evaluate(node => { node.scrollTop = node.scrollHeight; });
     const after = await page.locator('#close-saved-sheet').boundingBox();
@@ -1339,4 +1340,44 @@ test('wishlist open and reservation refresh propagate separate interaction trace
   expect(spans.some(s => s.name === 'browser.wishlist.load' && s.parent_id === action.span_id)).toBe(true);
   const open = spans.find(s => s.name === 'browser.wishlist.load' && s.trace_id !== action.trace_id);
   for (const name of ['browser.wishlist.json','browser.render']) expect(spans.some(s => s.name === name && s.parent_id === open.span_id)).toBe(true);
+});
+
+test('saved sheet reuses the editor entrance on every open and respects reduced motion', async ({page}) => {
+  await signIn(page);
+  await page.reload();
+  if (page.viewportSize().width > 600) {
+    await openSavedWishlists(page);
+    expect(await page.locator('#saved-wishlists').evaluate(node => getComputedStyle(node).animationName)).toBe('none');
+    return;
+  }
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    await page.emulateMedia({reducedMotion});
+    await page.locator('#open-editor').click();
+    const editorMotion = await page.locator('#editor-sheet').evaluate(node => {
+      const style = getComputedStyle(node);
+      return {name: style.animationName, duration: style.animationDuration, easing: style.animationTimingFunction};
+    });
+    await page.getByRole('button', {name: 'Close gift editor', exact: true}).click();
+    await page.evaluate(() => {
+      window.savedEntranceCount = 0;
+      document.querySelector('#saved-sheet').onanimationstart = () => { window.savedEntranceCount++; };
+    });
+    for (let opening = 1; opening <= 2; opening++) {
+      await openSavedWishlists(page);
+      const savedMotion = await page.locator('#saved-sheet').evaluate(node => {
+        const style = getComputedStyle(node);
+        return {name: style.animationName, duration: style.animationDuration, easing: style.animationTimingFunction};
+      });
+      expect(savedMotion).toEqual(editorMotion);
+      if (reducedMotion === 'no-preference') {
+        expect(savedMotion.name).toBe('sheet-rise');
+        await expect.poll(() => page.evaluate(() => window.savedEntranceCount)).toBe(opening);
+      } else {
+        expect(savedMotion.name).toBe('none');
+        expect(await page.evaluate(() => window.savedEntranceCount)).toBe(0);
+      }
+      await page.getByRole('button', {name: 'Close saved wishlists', exact: true}).click();
+      await expect(page.locator('.account-avatar')).toBeFocused();
+    }
+  }
 });
