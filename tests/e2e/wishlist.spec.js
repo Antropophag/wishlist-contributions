@@ -265,7 +265,7 @@ test('reservation network error is retryable, and stale reservations report a co
   await signIn(page); const gift = await addGift(page);
   const id = await gift.getAttribute('data-id');
   await page.context().clearCookies(); await page.reload();
-  await page.route('**/api/items/*/reserve', route => route.abort('failed'), {times: 1});
+  await page.route('**/api/items/*/reserve', async route => { await gate; await route.abort('failed'); }, {times: 1});
   await reserve(page, 'Guest');
   await expect(page.locator('#name-error')).toContainText('Connection failed');
   await expect(page.getByRole('textbox', {name: 'Reserve gift', exact: true})).toHaveValue('Guest');
@@ -344,7 +344,7 @@ test('signed-in reservation toggle uses username without a name dialog and prote
   await otherContext.close();
 });
 
-test('signed-in toggle waits for account lookup and recovers from network failure without a dialog', async ({page}) => {
+test('signed-in toggle updates before account lookup and POST completion and recovers from network failure without a dialog', async ({page}) => {
   const owner = await signIn(page); await addGift(page);
   await expect(page.getByRole('switch')).toBeDisabled();
   await page.context().clearCookies(); await signIn(page); await page.goto('/' + owner);
@@ -352,9 +352,10 @@ test('signed-in toggle waits for account lookup and recovers from network failur
   const gate = new Promise(resolve => { unblock = resolve; });
   await page.route('**/api/me', async route => { await gate; await route.continue(); });
   await page.reload();
-  await page.route('**/api/items/*/reserve', route => route.abort('failed'), {times: 1});
+  await page.route('**/api/items/*/reserve', async route => { await gate; await route.abort('failed'); }, {times: 1});
   await page.getByRole('switch').click();
   await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
   unblock();
   await expect(page.locator('#notice')).toContainText('Connection failed');
   await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
@@ -1323,7 +1324,7 @@ test('confirmed bookmark deletion survives a failed refresh without removing oth
   await expect(page.locator('#saved-list a')).toHaveAttribute('href', '/' + second);
 });
 
-test('wishlist open and reservation refresh propagate separate interaction traces', async ({page}) => {
+test('wishlist open and reservation propagate separate traces without a list refresh', async ({page}) => {
   const owner = await signIn(page); await addGift(page, 'Trace fixture');
   await page.context().clearCookies();
   const spans = [];
@@ -1338,7 +1339,7 @@ test('wishlist open and reservation refresh propagate separate interaction trace
   const post = spans.find(s => s.route.endsWith('/reserve') && s.name === 'browser.fetch');
   const action = spans.find(s => s.span_id === post.parent_id);
   expect(action.name).toBe('browser.reservation');
-  expect(spans.some(s => s.name === 'browser.wishlist.load' && s.parent_id === action.span_id)).toBe(true);
+  expect(spans.some(s => s.name === 'browser.wishlist.load' && s.parent_id === action.span_id)).toBe(false);
   const open = spans.find(s => s.name === 'browser.wishlist.load' && s.trace_id === documentTrace);
   const navigation = spans.find(s => s.name === 'browser.page' && s.trace_id === documentTrace);
   expect(navigation?.parent_id).toBe(documentSpan);

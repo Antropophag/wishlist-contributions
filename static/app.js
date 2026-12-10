@@ -122,7 +122,7 @@ function ensureZoom() {
   }
   if (images.length) zoom.attach(images);
 }
-function card(item, index = 0) {
+function card(item, index = 0, authenticated = undefined) {
   const node = el('article', null, 'gift');
   node.dataset.id = item.id;
   const figure = el('div', null, 'drawing');
@@ -245,7 +245,7 @@ function card(item, index = 0) {
   toggle.setAttribute('aria-checked', String(item.reserved));
   toggle.setAttribute('aria-label', 'Reservation: ' + item.title);
   toggle.append(el('span', null, 'switch-thumb'));
-  if (!item.mine) toggle.onclick = () => { if (!reservationBusy) openReservation(item, toggle); };
+  if (!item.mine) toggle.onclick = () => { if (!reservationBusy) openReservation(item, toggle, authenticated); };
   else if (!item.reserved) toggle.disabled = true;
   else {
     toggle.removeAttribute('role'); toggle.removeAttribute('aria-checked');
@@ -499,7 +499,7 @@ async function load(parent = null) {
       $('#owner-name').textContent = data.owner.name || data.owner.username;
       form.hidden = !data.mine; syncEditor();
       for (const figure of document.querySelectorAll('#items .drawing')) forgetGallery(figure);
-      $('#items').replaceChildren(...data.items.map(card));
+      $('#items').replaceChildren(...data.items.map((item, index) => card(item, index, data.can_save)));
       if (!data.items.length) {
         $('#empty').hidden = false; $('#empty').textContent = data.mine ? 'The list is empty. Add your first gift.' : 'Nothing here yet.';
       }
@@ -518,12 +518,12 @@ function closeReservation(focus = false) {
   if (focus && current?.toggle.isConnected) current.toggle.focus();
 }
 const guestNameKey = 'wishlist.lastGuestReservationName';
-async function openReservation(item, toggle) {
+async function openReservation(item, toggle, authenticated) {
   if (reservationBusy) return;
   reservationBusy = true;
   const action = beginSpan('browser.reservation');
   const wait = beginSpan('browser.account.wait', action.context);
-  const user = await accountRequest;
+  const user = authenticated ?? await accountRequest;
   wait.end({error:user === undefined});
   reservationBusy = false;
   if (user === undefined) {
@@ -572,6 +572,11 @@ async function saveReservation(item, toggle, name, action) {
     if (signedIn) showNotice(message);
     else { $('#name-error').textContent = message; placeReserve(); }
   };
+  const paint = reserved => {
+    toggle.setAttribute('aria-checked', String(reserved));
+    toggle.parentElement.querySelector('.reservation-status').textContent = reserved ? 'Reserved' : 'Available';
+  };
+  paint(!item.reserved);
   reservationBusy = true; button.disabled = true; toggle.disabled = true;
   $('#name-error').textContent = ''; showNotice('');
   try {
@@ -588,10 +593,10 @@ async function saveReservation(item, toggle, name, action) {
     if (!signedIn && result.reserved && !item.reserved) {
       try { localStorage.setItem(guestNameKey, name); } catch { /* The reservation already succeeded. */ }
     }
-    closeReservation(); await load(action.context);
-    document.querySelector(`.gift[data-id="${item.id}"] .reservation-switch`)?.focus();
+    item.reserved = result.reserved;
+    closeReservation();
   } catch { action.end({error:true}); reportError('Connection failed. Please try again.'); }
-  finally { action.end(); reservationBusy = false; button.disabled = false; toggle.disabled = false; }
+  finally { paint(item.reserved); action.end(); reservationBusy = false; button.disabled = false; toggle.disabled = false; if (signedIn || $('#reserve').hidden) toggle.focus(); }
 }
 $('#reserve-form').onsubmit = async event => {
   event.preventDefault(); if (reservationBusy || !current) return;

@@ -325,11 +325,12 @@ def wishlist(username: str, request: Request, db=Depends(get_db)):
         # One snapshot and one round trip, including empty lists. Independent
         # aggregates avoid multiplying links by photos in the result set.
         with operation("wishlist.snapshot"):
-            rows = db.execute("""SELECT u.username, u.display_name, u.avatar, u.sub = ? AS mine,
+            rows = db.execute("""SELECT u.username, u.display_name, u.avatar, v.id = u.id AS mine, v.id IS NOT NULL AND v.id <> u.id AS can_save,
+                EXISTS (SELECT 1 FROM saved_wishlists WHERE user_id=v.id AND owner_id=u.id) AS saved,
                 i.id, i.title, i.description, i.price, i.image_key, g.name AS reserved_by,
                 ARRAY(SELECT url FROM links WHERE item_id=i.id ORDER BY id) AS urls,
                 ARRAY(SELECT ARRAY[id,image_key] FROM item_images WHERE item_id=i.id ORDER BY position,id) AS images
-                FROM users u LEFT JOIN items i ON i.owner_id=u.id
+                FROM users u LEFT JOIN users v ON v.sub=? LEFT JOIN items i ON i.owner_id=u.id
                 LEFT JOIN reservations r ON r.item_id=i.id LEFT JOIN guests g ON g.id=r.guest_id
                 WHERE u.username_key=? ORDER BY i.position,i.id""", (request.session.get('sub'), normalize(username))).fetchall()
         if not rows:
@@ -337,7 +338,7 @@ def wishlist(username: str, request: Request, db=Depends(get_db)):
         owner = rows[0]; mine = bool(owner['mine'])
         with operation("wishlist.build_response"):
             return {"owner": {"username": owner['username'], "name": owner['display_name'], "avatar": owner['avatar']},
-                    "mine": mine, "items": [item_json(row, mine, db, row['urls'], row['reserved_by'] is not None,
+                    "mine": mine, "can_save": owner["can_save"], "saved": owner["saved"], "items": [item_json(row, mine, db, row['urls'], row['reserved_by'] is not None,
                         row['reserved_by'], [{"id": pid, "url": store.url(key), "preview": store.preview_url(key)}
                                              for pid, key in row['images']]) for row in rows if row['id'] is not None]}
     with operation("wishlist.owner"):
@@ -606,8 +607,50 @@ def reservation_name(request: Request, body: NameIn | None, db, item_id: int):
     return body.name
 
 
+def postgres_reservation(db, item_id, sub, body, reserve):
+    # Keep the existing transaction-wide writer ordering, once per mutation.
+    with operation("reservation.acquire_lock"):
+        db.execute("BEGIN IMMEDIATE")
+    with operation("reservation.actor"):
+        actor = db.execute("""SELECT i.owner_id, u.id, u.username FROM items i
+            LEFT JOIN users u ON u.sub=? WHERE i.id=?""", (sub, item_id)).fetchone()
+        if not actor:
+            raise HTTPException(404, "Missing item")
+        if actor['id'] == actor['owner_id']:
+            raise HTTPException(403, "Owners cannot change reservations on their own wishlist")
+        if not actor['id'] and body is None:
+            raise HTTPException(422, "Enter a name")
+        name = " ".join((actor['username'] if actor['id'] else body.name).split())
+    with operation("reservation.write"):
+        if reserve:
+            if not name:
+                raise HTTPException(400, "Enter a name")
+            row = db.execute("""WITH person AS (
+                INSERT INTO guests(name,name_key) VALUES (?,?) ON CONFLICT(name_key)
+                DO UPDATE SET name=guests.name RETURNING id,name), booked AS (
+                INSERT INTO reservations(item_id,guest_id) SELECT ?,id FROM person
+                ON CONFLICT(item_id) DO UPDATE SET guest_id=excluded.guest_id
+                WHERE reservations.guest_id=excluded.guest_id RETURNING guest_id)
+                SELECT name FROM person JOIN booked ON booked.guest_id=person.id""",
+                (name, normalize(name), item_id)).fetchone()
+            if not row:
+                raise HTTPException(409, "Already reserved")
+            result = {"reserved": True, "name": row['name']}
+        else:
+            row = db.execute("""WITH removed AS (DELETE FROM reservations r USING guests g
+                WHERE r.item_id=? AND r.guest_id=g.id AND g.name_key=? RETURNING r.item_id)
+                SELECT item_id FROM removed""", (item_id, normalize(name))).fetchone()
+            if not row:
+                raise HTTPException(403, "Name does not match")
+            result = {"reserved": False}
+    db.commit()
+    return result
+
+
 @app.post("/api/items/{item_id}/reserve")
 def reserve(item_id: int, request: Request, body: NameIn | None = None, db=Depends(get_db)):
+    if isinstance(db, Postgres):
+        return postgres_reservation(db, item_id, request.session.get("sub"), body, True)
     # Serialize the read/insert decision across connections and processes.
     with operation("reservation.acquire_lock"):
         db.execute("BEGIN IMMEDIATE")
@@ -628,6 +671,8 @@ def reserve(item_id: int, request: Request, body: NameIn | None = None, db=Depen
 
 @app.post("/api/items/{item_id}/release")
 def release(item_id: int, request: Request, body: NameIn | None = None, db=Depends(get_db)):
+    if isinstance(db, Postgres):
+        return postgres_reservation(db, item_id, request.session.get("sub"), body, False)
     with operation("reservation.acquire_lock"):
         db.execute("BEGIN IMMEDIATE")
     cleaned = " ".join(reservation_name(request, body, db, item_id).split())

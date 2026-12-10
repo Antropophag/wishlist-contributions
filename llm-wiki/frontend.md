@@ -131,3 +131,5 @@ cubic-bezier(.2,.8,.2,1)) on every open, including reopening from the profile.
 The shared rule applies only with no reduced-motion preference. The desktop
 flyout has no entrance animation. Motion tests cover repeated opens and reduced
 motion; scrolling geometry is measured after the entrance finishes.
+
+Reservation switches update optimistically on authenticated clicks or guest name confirmation. Duplicate submissions are blocked while the POST is pending. On success only the card changes; on failure the previous switch state returns with an error message.
