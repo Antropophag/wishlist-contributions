@@ -1082,3 +1082,74 @@ test('saved wishlists load failure can be retried without hiding public gifts', 
   await page.locator('#retry-saved').click();
   await expect(page.locator('#saved-status')).toContainText('No saved wishlists yet');
 });
+
+test('late wishlist and saved-list JSON cannot overwrite newer loads or a 404', async ({page}) => {
+  const user = await signIn(page);
+  await page.goto('/' + user);
+  await expect(page.locator('#saved-wishlists')).toBeVisible();
+  // Delay JSON consumption, not just response headers: guards must run after json().
+  await page.addInitScript(() => {
+    const originalFetch = window.fetch;
+    window.fetch = async (...args) => {
+      const response = await originalFetch(...args);
+      if (String(args[0]) === window.holdJsonPath) {
+        window.holdJsonPath = null;
+        const originalJson = response.json.bind(response);
+        response.json = async () => {
+          const data = await originalJson();
+          await new Promise(resolve => { window.releaseJson = resolve; window.jsonHeld = true; });
+          window.jsonHeld = false;
+          return data;
+        };
+      }
+      return response;
+    };
+  });
+  await page.reload();
+  await expect(page.locator('#saved-wishlists')).toBeVisible();
+  const wishlistPath = '/api/wishlists/' + user;
+  let wishlist = {owner: {username: 'old-friend', name: 'Old friend'}, mine: false, can_save: true, saved: false, items: []};
+  let missing = false;
+  await page.route('**' + wishlistPath, route => route.fulfill({status: missing ? 404 : 200, json: wishlist}));
+  async function hold(path, trigger) {
+    await page.evaluate(({path, trigger}) => {
+      window.holdJsonPath = path;
+      window.pendingLoad = document.querySelector(trigger).onclick();
+    }, {path, trigger});
+    await expect.poll(() => page.evaluate(() => window.jsonHeld)).toBe(true);
+  }
+  async function release() {
+    await page.evaluate(async () => { window.releaseJson(); await window.pendingLoad; });
+  }
+  await hold(wishlistPath, '#retry');
+  wishlist = {...wishlist, owner: {username: 'new-friend', name: 'New friend'}, saved: true};
+  await page.evaluate(() => document.querySelector('#retry').onclick());
+  await release();
+  await expect(page.locator('#owner-name')).toHaveText('New friend');
+  await expect(page.getByRole('button', {name: 'Remove from saved'})).toBeVisible();
+  let deletedOwner;
+  await page.route('**/api/saved-wishlists/new-friend', route => {
+    deletedOwner = route.request().url().split('/').pop();
+    return route.fulfill({json: {saved: false}});
+  });
+  await page.getByRole('button', {name: 'Remove from saved'}).click();
+  await expect.poll(() => deletedOwner).toBe('new-friend');
+  await expect(page.getByRole('button', {name: 'Save wishlist', exact: true})).toBeEnabled();
+
+  await hold(wishlistPath, '#retry');
+  missing = true;
+  await page.evaluate(() => document.querySelector('#retry').onclick());
+  await release();
+  await expect(page.locator('#wishlist-actions')).toBeHidden();
+  await expect(page.locator('#empty')).toHaveText('This wishlist does not exist yet.');
+
+  let bookmarks = [{username: 'old-friend', name: 'Old friend'}];
+  await page.route('**/api/saved-wishlists', route => route.fulfill({json: {wishlists: bookmarks}}));
+  await hold('/api/saved-wishlists', '#retry-saved');
+  bookmarks = [{username: 'new-friend', name: 'New friend'}];
+  await page.evaluate(() => document.querySelector('#retry-saved').onclick());
+  await release();
+  await page.locator('#saved-wishlists summary').click();
+  await expect(page.locator('#saved-list a')).toHaveCount(1);
+  await expect(page.locator('#saved-list a')).toHaveAttribute('href', '/new-friend');
+});

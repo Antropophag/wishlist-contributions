@@ -180,3 +180,9 @@ Playwright проверяет сохранение между OIDC-сессия�
 image-optimizer contracts и Python/npm dependency audits — успешно.
 Визуально проверены desktop 1280px и mobile 320px на синтетических аккаунтах.
 Это локальные результаты, не свидетельство production rollout.
+
+Разбор review PR #2: Playwright `late wishlist and saved-list JSON` задерживает
+сам `response.json()`, запускает более новый load и проверяет owner/action URL,
+скрытие кнопки после 404 и список закладок. Все 4 профиля проходят. Проверена
+чувствительность теста: удаление каждого post-JSON version guard по отдельности
+даёт ожидаемую ошибку old/new owner; production guards не изменялись.
