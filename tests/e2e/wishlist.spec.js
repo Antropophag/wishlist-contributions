@@ -1042,7 +1042,8 @@ test('wishlist open and reservation refresh propagate separate interaction trace
   page.on('request', req => {
     if (req.url().endsWith('/api/telemetry/traces')) spans.push(...req.postDataJSON().spans);
   });
-  await page.goto('/' + owner);
+  const documentResponse = await page.goto('/' + owner);
+  const [,documentTrace,documentSpan] = (await documentResponse.headerValue('traceparent')).split('-');
   await reserve(page, 'Trace guest');
   await expect(page.getByRole('switch')).toHaveAttribute('aria-checked','true');
   await expect.poll(() => spans.some(s => s.route.endsWith('/reserve') && s.name === 'browser.fetch')).toBe(true);
@@ -1050,6 +1051,9 @@ test('wishlist open and reservation refresh propagate separate interaction trace
   const action = spans.find(s => s.span_id === post.parent_id);
   expect(action.name).toBe('browser.reservation');
   expect(spans.some(s => s.name === 'browser.wishlist.load' && s.parent_id === action.span_id)).toBe(true);
-  const open = spans.find(s => s.name === 'browser.wishlist.load' && s.trace_id !== action.trace_id);
+  const open = spans.find(s => s.name === 'browser.wishlist.load' && s.trace_id === documentTrace);
+  const navigation = spans.find(s => s.name === 'browser.page' && s.trace_id === documentTrace);
+  expect(navigation?.parent_id).toBe(documentSpan);
+  expect(open.trace_id).toBe(documentTrace);
   for (const name of ['browser.wishlist.json','browser.render']) expect(spans.some(s => s.name === name && s.parent_id === open.span_id)).toBe(true);
 });

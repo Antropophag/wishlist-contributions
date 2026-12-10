@@ -21,7 +21,8 @@ class Postgres:
         verb = sql.lstrip().split(None, 1)[0].lower()
         with operation('db.' + verb):
             if sql == 'BEGIN IMMEDIATE' or verb in ('insert', 'update', 'delete'):
-                lock = self.raw.execute('SELECT pg_advisory_xact_lock(1464617288)')
+                with operation('db.advisory_lock'):
+                    lock = self.raw.execute('SELECT pg_advisory_xact_lock(1464617288)')
                 if sql == 'BEGIN IMMEDIATE':
                     return lock
                 lock.close()

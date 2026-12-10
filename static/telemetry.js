@@ -25,7 +25,10 @@ export function beginSpan(name, parent = null, attrs = {}, start = performance.t
     if (!flushTimer) flushTimer = setTimeout(flush, 2000);
   }};
 }
-export const pageSpan = beginSpan('browser.page', null, {route: location.pathname === '/' ? '/' : '/{username}'}, performance.timeOrigin);
+// Continue the document request rather than starting an unrelated browser trace.
+const documentParent = document.querySelector('meta[name="traceparent"]')?.content
+  ?.match(/^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$/);
+export const pageSpan = beginSpan('browser.page', documentParent ? {trace_id: documentParent[1], span_id: documentParent[2]} : null, {route: location.pathname === '/' ? '/' : '/{username}'}, performance.timeOrigin);
 export const traceHeader = context => '00-' + context.trace_id + '-' + context.span_id + '-01';
 export function rememberRequest(url, context) {
   if (requests.size >= 128) requests.delete(requests.keys().next().value);
