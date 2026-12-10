@@ -287,7 +287,22 @@ async function loadSavedWishlists() {
   }
 }
 $('#retry-saved').onclick = loadSavedWishlists;
+let savedHoverTimer;
+function positionSavedFlyout() {
+  const entry = $('.saved-menu-entry');
+  if (!entry || phone.matches) return;
+  const box = entry.getBoundingClientRect();
+  $('#saved-wishlists').style.setProperty('--saved-max-height', Math.max(44, Math.min(8 * 44 + 12, box.bottom - 12)) + 'px');
+}
+function showSavedFlyout() {
+  clearTimeout(savedHoverTimer);
+  if (phone.matches) return;
+  positionSavedFlyout();
+  $('#saved-wishlists').hidden = false;
+  $('#open-saved-wishlists').setAttribute('aria-expanded', 'true');
+}
 function closeSavedLists({restoreFocus = false} = {}) {
+  clearTimeout(savedHoverTimer);
   const sheet = $('#saved-sheet');
   if (sheet.open) sheet.close();
   $('.saved-menu-entry')?.append($('#saved-wishlists'));
@@ -362,16 +377,38 @@ function setAccount(user) {
   savedButton.id = 'open-saved-wishlists';
   savedButton.setAttribute('aria-expanded', 'false');
   savedButton.setAttribute('aria-controls', 'saved-wishlists');
-  savedButton.onclick = () => {
+  savedButton.onclick = event => {
     const panel = $('#saved-wishlists');
     if (phone.matches) {
       options.hidden = true; avatar.setAttribute('aria-expanded', 'false');
       $('#saved-sheet').append(panel); panel.hidden = false;
       $('#saved-sheet').showModal(); $('#close-saved-sheet').focus();
-    } else panel.hidden = !panel.hidden;
+    } else {
+      showSavedFlyout();
+      if (event.detail === 0) panel.querySelector('a, button:not([hidden])')?.focus();
+    }
     savedButton.setAttribute('aria-expanded', String(!panel.hidden));
   };
   savedEntry.append(savedButton, $('#saved-wishlists'));
+  savedEntry.onpointerenter = event => { if (event.pointerType === 'mouse') showSavedFlyout(); };
+  savedEntry.onpointerleave = event => {
+    if (!phone.matches && event.pointerType === 'mouse' && !$('#saved-wishlists').contains(document.activeElement) && !savedButton.matches(':focus-visible')) savedHoverTimer = setTimeout(closeSavedLists, 200);
+  };
+  savedButton.onfocus = showSavedFlyout;
+  savedEntry.onfocusout = event => {
+    if (!phone.matches && !savedEntry.contains(event.relatedTarget)) closeSavedLists();
+  };
+  savedButton.onkeydown = event => {
+    if (!phone.matches && ['ArrowLeft', 'ArrowRight', 'ArrowDown'].includes(event.key)) {
+      event.preventDefault(); showSavedFlyout();
+      $('#saved-wishlists').querySelector('a, button:not([hidden])')?.focus();
+    }
+  };
+  savedEntry.querySelector('#saved-wishlists').onkeydown = event => {
+    if (!phone.matches && event.key === 'ArrowRight') {
+      event.preventDefault(); savedButton.focus(); closeSavedLists();
+    }
+  };
   const logout = el('button', 'Log out', 'account-logout'); logout.type = 'button';
   logout.onclick = async () => {
     logout.disabled = true;
@@ -942,5 +979,6 @@ $('#close-sheet').onclick = dismissSheet;
 sheet.oncancel = event => { event.preventDefault(); dismissSheet(); };
 $('#add-link').onclick = () => { commitLinks(); field('links').focus(); };
 phone.addEventListener('change', syncEditor);
+addEventListener('resize', positionSavedFlyout);
 phone.addEventListener('change', () => closeSavedLists({restoreFocus: $('#saved-sheet').open}));
 load();

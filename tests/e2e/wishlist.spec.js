@@ -1226,3 +1226,44 @@ test('mobile saved lists use a scrolling sheet and restore profile focus', async
   await expect(page.locator('#saved-sheet')).toBeHidden();
   await expect(page.locator('.account-avatar')).toBeFocused();
 });
+
+
+test('desktop saved lists use a hover and keyboard flyout with bounded scrolling', async ({page}) => {
+  test.skip(page.viewportSize().width <= 600, 'Desktop flyout behavior');
+  await signIn(page);
+  let count = 2;
+  await page.route('**/api/saved-wishlists', route => route.fulfill({json: {wishlists: Array.from({length: count}, (_, i) => ({username: 'friend-' + i, name: 'Friend ' + i}))}}));
+  for (count of [2, 20]) {
+    await page.reload();
+    await page.locator('.account-avatar').click();
+    const trigger = page.getByRole('button', {name: 'Saved wishlists', exact: true});
+    await trigger.hover();
+    await expect(page.locator('#saved-wishlists')).toBeVisible();
+    await expect(page.locator('#saved-list a')).toHaveCount(count);
+    const firstLink = await page.locator('#saved-list a').first().boundingBox();
+    await page.mouse.move(firstLink.x + firstLink.width / 2, firstLink.y + firstLink.height / 2, {steps: 12});
+    await expect(page.locator('#saved-wishlists')).toBeVisible();
+    const metrics = await page.evaluate(() => {
+      const panel = document.querySelector('#saved-wishlists'), list = document.querySelector('#saved-list');
+      return {height: panel.getBoundingClientRect().height, scrolls: list.scrollHeight > list.clientHeight, shadow: getComputedStyle(panel).boxShadow, menuShadow: getComputedStyle(document.querySelector('.account-options')).boxShadow};
+    });
+    expect(metrics.scrolls).toBe(count === 20);
+    expect(metrics.height).toBeLessThanOrEqual(count === 2 ? 110 : 366);
+    expect(metrics.shadow).toBe(metrics.menuShadow);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.account-avatar')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.locator('#saved-list a').first()).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(trigger).toBeFocused();
+    await expect(page.locator('#saved-wishlists')).toBeHidden();
+  }
+  await page.setViewportSize({width: 800, height: 300});
+  await page.getByRole('button', {name: 'Saved wishlists', exact: true}).hover();
+  const panelBox = await page.locator('#saved-wishlists').boundingBox();
+  expect(panelBox.y).toBeGreaterThanOrEqual(10);
+  expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(300);
+});

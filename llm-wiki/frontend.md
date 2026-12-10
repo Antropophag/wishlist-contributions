@@ -121,3 +121,8 @@ On mobile, Saved wishlists closes the profile menu and opens a native bottom
 sheet. The list scrolls internally while its close button remains reachable.
 Close, Escape, and backdrop dismissal return focus to the profile control.
 Both two-entry and twenty-entry lists are covered in mobile browser tests.
+Desktop Saved wishlists opens a flyout beside the profile menu on hover, focus,
+click, or an arrow key. A short cancellable pointer-leave delay permits diagonal
+movement into the list. ArrowRight returns focus to the entry; Escape closes the
+profile menu. Short lists use natural height; long lists scroll at about eight
+44px rows, capped by available viewport space. Both surfaces share a shadow token.
