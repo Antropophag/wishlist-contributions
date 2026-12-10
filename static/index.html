@@ -4,20 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wishlist</title>
-<link rel="stylesheet" href="/static/style.css?v=saved-lists1">
-<script src="/static/app.js?v=saved-lists1" type="module"></script>
+<link rel="stylesheet" href="/static/style.css?v=saved-header2">
+<script src="/static/app.js?v=saved-header2" type="module"></script>
 </head>
 <body>
 <main>
-  <h1>Wishlist</h1>
+  <header class="wishlist-header">
+    <h1>Wishlist</h1>
+    <div class="wishlist-tools">
+      <div id="wishlist-actions" hidden>
+        <button id="save-wishlist" type="button" aria-label="Save wishlist" title="Save wishlist" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg><span class="tool-label">Save wishlist</span></button>
+        <span id="save-wishlist-status" role="status"></span>
+      </div>
+      <details id="saved-wishlists" hidden>
+        <summary aria-label="Saved wishlists" title="Saved wishlists"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5h12M8 12h12M8 19h12M3 5h.01M3 12h.01M3 19h.01"/></svg><span class="tool-label">Saved wishlists</span></summary>
+        <div class="saved-panel">
+          <p id="saved-status" role="status"></p>
+          <ul id="saved-list"></ul>
+          <button id="retry-saved" type="button" hidden>Try again</button>
+        </div>
+      </details>
+    </div>
+  </header>
   <p id="owner-name" class="owner-name"></p>
-  <div id="wishlist-actions" hidden><button id="save-wishlist" type="button" aria-pressed="false">Save wishlist</button><span id="save-wishlist-status" role="status"></span></div>
-  <details id="saved-wishlists" hidden>
-    <summary>Saved wishlists</summary>
-    <p id="saved-status" role="status"></p>
-    <ul id="saved-list"></ul>
-    <button id="retry-saved" type="button" hidden>Try again</button>
-  </details>
   <form id="composer" aria-label="Gift editor" hidden>
     <div class="composer-media">
       <div class="photo-field" role="group" aria-label="Add photos">

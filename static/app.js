@@ -287,17 +287,30 @@ async function loadSavedWishlists() {
   }
 }
 $('#retry-saved').onclick = loadSavedWishlists;
+addEventListener('click', event => {
+  if (!event.target.closest('#saved-wishlists')) $('#saved-wishlists').open = false;
+});
+addEventListener('keydown', event => {
+  if (event.key === 'Escape' && $('#saved-wishlists').open) {
+    $('#saved-wishlists').open = false;
+    $('#saved-wishlists summary').focus();
+  }
+});
 function setWishlistSaving(data) {
+  let noticeTimer;
   const button = $('#save-wishlist');
   $('#wishlist-actions').hidden = !data.can_save;
   $('#save-wishlist-status').textContent = '';
   button.disabled = false;
   const update = () => {
-    button.textContent = data.saved ? 'Remove from saved' : 'Save wishlist';
+    const label = data.saved ? 'Remove from saved' : 'Save wishlist';
+    button.querySelector('.tool-label').textContent = label;
+    button.setAttribute('aria-label', label); button.title = label;
     button.setAttribute('aria-pressed', String(data.saved));
   };
   update();
   button.onclick = async () => {
+    clearTimeout(noticeTimer);
     button.disabled = true;
     $('#save-wishlist-status').textContent = data.saved ? 'Removing…' : 'Saving…';
     try {
@@ -306,6 +319,7 @@ function setWishlistSaving(data) {
       data.saved = (await response.json()).saved;
       update();
       $('#save-wishlist-status').textContent = data.saved ? 'Wishlist saved.' : 'Removed from saved.';
+      noticeTimer = setTimeout(() => { $('#save-wishlist-status').textContent = ''; }, 3000);
       void loadSavedWishlists();
     } catch { $('#save-wishlist-status').textContent = 'Could not update saved wishlists. Please try again.'; }
     finally { button.disabled = false; }

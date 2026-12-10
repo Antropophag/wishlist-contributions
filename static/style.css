@@ -265,13 +265,27 @@ body:has(#editor-sheet[open]){overflow:hidden}
 #composer .composer-links input[aria-invalid=true]{border-color:#b3261e}
 @media(max-width:600px){#composer .composer-links{--link-height:44px}#link-badges:not(:empty){margin:0 0 6px}}
 
-/* Private shortcuts share the page's quiet, text-first navigation. */
-#wishlist-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:0 0 20px;font:13px/1.6 'Courier New',monospace}
-#save-wishlist{min-height:44px}
-#saved-wishlists{margin:0 0 28px;border-bottom:1px solid #e4e4e4;padding-bottom:16px;font:13px/1.6 'Courier New',monospace}
-#saved-wishlists summary{cursor:pointer;min-height:44px;padding:12px 0;width:fit-content}
+/* Private shortcuts sit beside the wordmark; the list overlays the page. */
+.wishlist-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:54px 0 12px;position:relative}
+.wishlist-header h1{margin:0;flex:none}
+.wishlist-tools{display:flex;align-items:center;gap:4px;font:13px/1.6 'Courier New',monospace}
+#wishlist-actions{position:relative}
+#save-wishlist,#saved-wishlists summary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px;border:0;border-radius:4px;cursor:pointer;white-space:nowrap}
+.wishlist-tools svg{width:20px;height:20px;flex:none}
+#save-wishlist[aria-pressed=true] svg{fill:currentColor}
+#saved-wishlists summary{list-style:none}
+#saved-wishlists summary::-webkit-details-marker{display:none}
+#saved-wishlists summary:hover,#saved-wishlists[open] summary{background:#f2f2f2}
 #saved-wishlists summary:focus-visible{outline:2px solid #2459bd;outline-offset:4px}
+.saved-panel{position:absolute;z-index:8;right:0;top:calc(100% + 8px);width:300px;max-width:100%;max-height:60dvh;overflow:auto;padding:12px 16px;background:white;border:1px solid #ddd;border-radius:6px}
 #saved-list{list-style:none;padding:0;margin:0}
 #saved-list a{display:block;padding:10px 0;overflow-wrap:anywhere;min-height:44px}
 #saved-list span,#saved-status,#save-wishlist-status{color:#555}
-#saved-status:empty{display:none}
+#save-wishlist-status{position:absolute;z-index:7;right:0;top:calc(100% + 8px);width:max-content;max-width:240px;padding:8px 12px;background:white;border:1px solid #ddd;border-radius:4px;pointer-events:none}
+#saved-status:empty,#save-wishlist-status:empty{display:none}
+@media(max-width:600px){.wishlist-header{margin-top:40px;gap:8px}}
+@media(max-width:720px){
+ .wishlist-tools{gap:0}
+ .wishlist-tools .tool-label{display:none}
+ #save-wishlist,#saved-wishlists summary{width:44px;padding:10px}
+}
