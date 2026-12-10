@@ -9,7 +9,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECTS = {'desktop-chromium', 'desktop-firefox', 'mobile-chromium', 'mobile-webkit'}
-CHECKS = {'docs-language', 'graph', 'workflow-syntax', 'python-syntax', 'javascript-syntax', 'unit', 'python-audit', 'npm-audit', 'image-optimizer'}
+CHECKS = {'graph', 'docs-language', 'workflow-syntax', 'python-syntax', 'javascript-syntax', 'unit', 'python-audit', 'npm-audit', 'image-optimizer'}
 E2E_NODES = {'e2e-' + project for project in PROJECTS}
 RUNTIME = 'alchemmist/quality-graph@58ca63b00c07e55ae4c7de0aac4669327269b2be'
 

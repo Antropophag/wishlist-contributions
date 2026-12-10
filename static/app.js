@@ -492,16 +492,19 @@ async function load(parent = null) {
     let data;
     try { data = await response.json(); } finally { decode.end(); }
     if (version !== loadVersion) return;
-    setWishlistSaving(data);
-    document.title = data.owner.username + ' / Wishlist';
-    $('#owner-name').textContent = data.owner.name || data.owner.username;
-    form.hidden = !data.mine; syncEditor();
-    for (const figure of document.querySelectorAll('#items .drawing')) forgetGallery(figure);
-    $('#items').replaceChildren(...data.items.map(card));
-    if (!data.items.length) {
-      $('#empty').hidden = false; $('#empty').textContent = data.mine ? 'The list is empty. Add your first gift.' : 'Nothing here yet.';
-    }
-    ensureZoom();
+    const render = beginSpan('browser.render', list.context);
+    try {
+      setWishlistSaving(data);
+      document.title = data.owner.username + ' / Wishlist';
+      $('#owner-name').textContent = data.owner.name || data.owner.username;
+      form.hidden = !data.mine; syncEditor();
+      for (const figure of document.querySelectorAll('#items .drawing')) forgetGallery(figure);
+      $('#items').replaceChildren(...data.items.map(card));
+      if (!data.items.length) {
+        $('#empty').hidden = false; $('#empty').textContent = data.mine ? 'The list is empty. Add your first gift.' : 'Nothing here yet.';
+      }
+      ensureZoom();
+    } finally { render.end(); }
   } catch {
     list.end({error:true});
     if (version !== loadVersion) return;
@@ -992,4 +995,4 @@ phone.addEventListener('change', syncWishlistActions);
 phone.addEventListener('change', syncEditor);
 addEventListener('resize', positionSavedFlyout);
 phone.addEventListener('change', () => closeSavedLists({restoreFocus: $('#saved-sheet').open}));
-load();
+load(pageSpan.context);

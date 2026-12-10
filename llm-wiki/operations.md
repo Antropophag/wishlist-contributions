@@ -192,3 +192,5 @@ both bookmark mutations. Explicit pre-response commits fix this; both regression
 cases pass.
 PostgreSQL integration also imports a source table with reversed owner_id/user_id
 column order, validating the existing named COPY/SELECT mapping.
+
+See [slow wishlist and reservation diagnosis](../OBSERVABILITY.md#slow-wishlist-or-reservation) for the browser trace boundaries and Tempo queries.
