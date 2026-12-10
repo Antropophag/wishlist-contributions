@@ -6,6 +6,17 @@ from pathlib import Path
 from app.telemetry import TracedConnection, measured
 
 
+SAVED_WISHLISTS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS saved_wishlists (
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    owner_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, owner_id),
+    CHECK (user_id <> owner_id)
+);
+CREATE INDEX IF NOT EXISTS saved_wishlists_owner ON saved_wishlists(owner_id);
+"""
+
+
 def normalize(value: str) -> str:
     return unicodedata.normalize("NFKC", value).casefold()
 
@@ -13,7 +24,19 @@ def normalize(value: str) -> str:
 @measured("db.connect")
 def connect(path: Path, initialize: bool = True) -> sqlite3.Connection:
     if url := os.getenv("WISHLIST_DATABASE_URL"):
-        return Postgres(url)
+        db = Postgres(url)
+        if initialize:
+            try:
+                db.execute('BEGIN IMMEDIATE')
+                for statement in SAVED_WISHLISTS_SCHEMA.split(';'):
+                    if statement.strip():
+                        db.execute(statement)
+                db.commit()
+            except Exception:
+                db.rollback()
+                db.close()
+                raise
+        return db
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path, check_same_thread=False, factory=TracedConnection)
     db.row_factory = sqlite3.Row
@@ -63,6 +86,7 @@ def connect(path: Path, initialize: bool = True) -> sqlite3.Connection:
         );
         """
     )
+    db.executescript(SAVED_WISHLISTS_SCHEMA)
     # Keep SQLite's built-in NOCASE unchanged: changing an existing collation
     # without rebuilding its indexes silently corrupts lookups on old databases.
     with db:

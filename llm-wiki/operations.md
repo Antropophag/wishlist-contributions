@@ -164,4 +164,19 @@ trace не обязательно сохранится; queue/sampling могу�
 Исторические traces могут уйти по retention. Репозиторные обезличенные evidence
 нужны именно поэтому; не обещать вечную доступность trace по ID.
 
-See [slow wishlist and reservation diagnosis](../OBSERVABILITY.md#slow-wishlist-or-reservation) for the browser trace boundaries and Tempo queries.
+### Проверка сохранённых списков
+
+`tests/test_saved_wishlists.py`: приватность, CSRF, Unicode lookup, идемпотентность,
+конкурентные saves, переименование, cascade, повторная миграция SQLite.
+`tests/test_saved_postgres.py` запускается опционально с
+`WISHLIST_TEST_POSTGRES_URL` на **изолированном тестовом** PostgreSQL: создаёт и
+удаляет собственные уникальные схемы; проверяет импорт старой/новой SQLite,
+повторный startup migration и API save/list/delete. На production не запускать.
+Локально проверено 2026-12-10 на временном PostgreSQL 18: 2 сценария прошли.
+Playwright проверяет сохранение между OIDC-сессиями, удаление, недоступность для
+гостя, ошибки записи/чтения и Retry во всех четырёх профилях.
+Полная локальная проверка этой доработки: 82 pytest (включая 2 PostgreSQL),
+178 Playwright passed / 2 штатных skips, qg validate, Python/JS syntax,
+image-optimizer contracts и Python/npm dependency audits — успешно.
+Визуально проверены desktop 1280px и mobile 320px на синтетических аккаунтах.
+Это локальные результаты, не свидетельство production rollout.

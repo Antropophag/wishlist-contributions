@@ -7,3 +7,5 @@ CREATE TABLE reservations (item_id bigint PRIMARY KEY REFERENCES items(id) ON DE
 CREATE INDEX items_owner_position ON items(owner_id,position,id);
 CREATE INDEX item_images_order ON item_images(item_id,position,id);
 CREATE INDEX links_item ON links(item_id,id);
+CREATE TABLE saved_wishlists (user_id bigint NOT NULL REFERENCES users(id) ON DELETE CASCADE, owner_id bigint NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY(user_id, owner_id), CHECK(user_id <> owner_id));
+CREATE INDEX saved_wishlists_owner ON saved_wishlists(owner_id);

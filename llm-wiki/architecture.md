@@ -80,3 +80,17 @@ uncapped body read; owner authorization на route всё равно обяза�
 ### PostgreSQL port, 2026-11-21
 
 Opt in with `WISHLIST_DATABASE_URL`; without it existing SQLite behavior is retained. Provision an empty UTF-8 PostgreSQL database, then run `DATABASE_URL=… python migrations/import_wishlist.py <sqlite-path>` with the URL supplied via a Secret, not in shell history. The importer uses a consistent read transaction and a single target transaction, verifies every row, adds Python NFKC/casefold lookup keys and reseeds identities. A per-database transaction advisory lock serializes app writers, including reserve/release. Rehearsal on a read-only live PVC: all 100 rows matched on isolated PostgreSQL 18. A separate synthetic simultaneous two-guest HTTP reservation returned 200/409. This is not a production switch receipt.
+
+### Сохранённые вишлисты друзей (issue #1, 2026-12-10)
+
+`saved_wishlists`: составной PK `(user_id, owner_id)`,
+оба FK на users с cascade, CHECK запрещает свой список. Закладки приватны и
+следуют за переименованием владельца. Аддитивная схема создаётся при startup
+SQLite/PostgreSQL; в PostgreSQL используется существующий transaction advisory
+lock. Старые данные не переписываются.
+
+`GET /api/saved-wishlists` возвращает только закладки текущей OIDC session.
+`PUT/DELETE /api/saved-wishlists/{username}` идемпотентны; чужой user_id не принимают.
+PUT отклоняет свой/несуществующий список. Wishlist response содержит `can_save`
+и viewer-specific `saved`; no-store и существующая CSRF-защита сохранены.
+Импорт SQLite→PostgreSQL переносит закладки и принимает старые базы без этой таблицы.

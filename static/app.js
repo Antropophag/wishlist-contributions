@@ -263,7 +263,59 @@ function card(item, index = 0) {
   node.append(figure, content, control);
   return node;
 }
+let savedLoadVersion = 0;
+async function loadSavedWishlists() {
+  const version = ++savedLoadVersion;
+  $('#saved-status').textContent = 'Loading saved wishlists…';
+  $('#retry-saved').hidden = true;
+  try {
+    const response = await fetch('/api/saved-wishlists');
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    if (version !== savedLoadVersion) return;
+    $('#saved-list').replaceChildren(...data.wishlists.map(owner => {
+      const row = el('li'), link = el('a', owner.name || owner.username);
+      link.href = '/' + encodeURIComponent(owner.username);
+      if (owner.name && owner.name !== owner.username) link.append(el('span', ' / ' + owner.username));
+      row.append(link); return row;
+    }));
+    $('#saved-status').textContent = data.wishlists.length ? '' : 'No saved wishlists yet. Open a friend’s wishlist and choose Save wishlist.';
+  } catch {
+    if (version !== savedLoadVersion) return;
+    $('#saved-status').textContent = 'Could not load saved wishlists. Please try again.';
+    $('#retry-saved').hidden = false;
+  }
+}
+$('#retry-saved').onclick = loadSavedWishlists;
+function setWishlistSaving(data) {
+  const button = $('#save-wishlist');
+  $('#wishlist-actions').hidden = !data.can_save;
+  $('#save-wishlist-status').textContent = '';
+  button.disabled = false;
+  const update = () => {
+    button.textContent = data.saved ? 'Remove from saved' : 'Save wishlist';
+    button.setAttribute('aria-pressed', String(data.saved));
+  };
+  update();
+  button.onclick = async () => {
+    button.disabled = true;
+    $('#save-wishlist-status').textContent = data.saved ? 'Removing…' : 'Saving…';
+    try {
+      const response = await fetch('/api/saved-wishlists/' + encodeURIComponent(data.owner.username), {method: data.saved ? 'DELETE' : 'PUT'});
+      if (!response.ok) throw new Error();
+      data.saved = (await response.json()).saved;
+      update();
+      $('#save-wishlist-status').textContent = data.saved ? 'Wishlist saved.' : 'Removed from saved.';
+      void loadSavedWishlists();
+    } catch { $('#save-wishlist-status').textContent = 'Could not update saved wishlists. Please try again.'; }
+    finally { button.disabled = false; }
+  };
+}
 function setAccount(user) {
+  $('#saved-wishlists').hidden = !user;
+  if (user) void loadSavedWishlists();
+  else { ++savedLoadVersion; $('#saved-list').replaceChildren(); }
+
   const homeSignIn = $('#home-signin');
   if (!user) {
     if (!username) {
@@ -325,6 +377,7 @@ function dismissIsland() {
 }
 async function load(parent = null) {
   hideOwnerTip();
+  $('#wishlist-actions').hidden = true;
   const version = ++loadVersion;
   $('#empty').hidden = true; $('#retry').hidden = true;
   // Public lists must remain readable even if the separate account request fails.
@@ -353,18 +406,16 @@ async function load(parent = null) {
     let data;
     try { data = await response.json(); } finally { decode.end(); }
     if (version !== loadVersion) return;
-    const render = beginSpan('browser.render', list.context);
-    try {
-      document.title = data.owner.username + ' / Wishlist';
-      $('#owner-name').textContent = data.owner.name || data.owner.username;
-      form.hidden = !data.mine; syncEditor();
-      for (const figure of document.querySelectorAll('#items .drawing')) forgetGallery(figure);
-      $('#items').replaceChildren(...data.items.map(card));
-      if (!data.items.length) {
-        $('#empty').hidden = false; $('#empty').textContent = data.mine ? 'The list is empty. Add your first gift.' : 'Nothing here yet.';
-      }
-      ensureZoom();
-    } finally { render.end(); }
+    setWishlistSaving(data);
+    document.title = data.owner.username + ' / Wishlist';
+    $('#owner-name').textContent = data.owner.name || data.owner.username;
+    form.hidden = !data.mine; syncEditor();
+    for (const figure of document.querySelectorAll('#items .drawing')) forgetGallery(figure);
+    $('#items').replaceChildren(...data.items.map(card));
+    if (!data.items.length) {
+      $('#empty').hidden = false; $('#empty').textContent = data.mine ? 'The list is empty. Add your first gift.' : 'Nothing here yet.';
+    }
+    ensureZoom();
   } catch {
     list.end({error:true});
     if (version !== loadVersion) return;

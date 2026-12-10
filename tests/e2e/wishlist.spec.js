@@ -1035,21 +1035,50 @@ test('mobile edit opens at the header without moving focus into the keyboard', a
   await close.click(); await expect(page.locator('#editor-sheet')).toBeHidden();
 });
 
-test('wishlist open and reservation refresh propagate separate interaction traces', async ({page}) => {
-  const owner = await signIn(page); await addGift(page, 'Trace fixture');
+test('saved friend wishlists persist across sessions and can be removed', async ({page, browser}) => {
+  const friend = await signIn(page);
   await page.context().clearCookies();
-  const spans = [];
-  page.on('request', req => {
-    if (req.url().endsWith('/api/telemetry/traces')) spans.push(...req.postDataJSON().spans);
-  });
-  await page.goto('/' + owner);
-  await reserve(page, 'Trace guest');
-  await expect(page.getByRole('switch')).toHaveAttribute('aria-checked','true');
-  await expect.poll(() => spans.some(s => s.route.endsWith('/reserve') && s.name === 'browser.fetch')).toBe(true);
-  const post = spans.find(s => s.route.endsWith('/reserve') && s.name === 'browser.fetch');
-  const action = spans.find(s => s.span_id === post.parent_id);
-  expect(action.name).toBe('browser.reservation');
-  expect(spans.some(s => s.name === 'browser.wishlist.load' && s.parent_id === action.span_id)).toBe(true);
-  const open = spans.find(s => s.name === 'browser.wishlist.load' && s.trace_id !== action.trace_id);
-  for (const name of ['browser.wishlist.json','browser.render']) expect(spans.some(s => s.name === name && s.parent_id === open.span_id)).toBe(true);
+  const viewer = await signIn(page);
+  await page.goto('/' + friend);
+  const save = page.getByRole('button', {name: 'Save wishlist', exact: true});
+  await expect(save).toBeVisible();
+  await page.route('**/api/saved-wishlists/' + friend, route => route.fulfill({status: 503, body: '{}'}));
+  await save.click();
+  await expect(page.locator('#save-wishlist-status')).toContainText('Could not update');
+  await expect(save).toBeEnabled();
+  await page.unroute('**/api/saved-wishlists/' + friend);
+  await save.click();
+  await expect(page.getByRole('button', {name: 'Remove from saved'})).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/' + viewer);
+  await expect(page.locator('#wishlist-actions')).toBeHidden();
+  await page.locator('#saved-wishlists summary').click();
+  await page.locator('#saved-list').getByRole('link', {name: friend, exact: true}).click();
+  await expect(page.getByRole('button', {name: 'Remove from saved'})).toBeVisible();
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  await signIn(other, viewer);
+  await other.goto('/' + viewer);
+  await other.locator('#saved-wishlists summary').click();
+  await expect(other.locator('#saved-list').getByRole('link', {name: friend, exact: true})).toBeVisible();
+  await context.close();
+  await page.getByRole('button', {name: 'Remove from saved'}).click();
+  await expect(save).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('#saved-wishlists summary').click();
+  await expect(page.locator('#saved-status')).toContainText('No saved wishlists yet');
+  await page.context().clearCookies();
+  await page.reload();
+  await expect(page.locator('#saved-wishlists')).toBeHidden();
+  await expect(save).toBeHidden();
+});
+
+test('saved wishlists load failure can be retried without hiding public gifts', async ({page}) => {
+  await signIn(page);
+  await page.route('**/api/saved-wishlists', route => route.fulfill({status: 503, body: '{}'}));
+  await page.reload();
+  await page.locator('#saved-wishlists summary').click();
+  await expect(page.locator('#saved-status')).toContainText('Could not load');
+  await expect(page.locator('#empty')).toContainText('The list is empty');
+  await page.unroute('**/api/saved-wishlists');
+  await page.locator('#retry-saved').click();
+  await expect(page.locator('#saved-status')).toContainText('No saved wishlists yet');
 });

@@ -318,8 +318,47 @@ def wishlist(username: str, request: Request, db=Depends(get_db)):
     return {
         "owner": {"username": owner["username"], "name": owner["display_name"], "avatar": owner["avatar"]},
         "mine": mine,
+        "can_save": bool(viewer and not mine),
+        "saved": bool(viewer and db.execute("SELECT 1 FROM saved_wishlists WHERE user_id = ? AND owner_id = ?", (viewer["id"], owner["id"])).fetchone()),
         "items": [item_json(row, mine, db, item_links.get(row["id"], []), row["reserved_by"] is not None, row["reserved_by"]) for row in rows],
     }
+
+
+def require_user(request: Request, db):
+    user = session_user(request, db)
+    if not user:
+        raise HTTPException(401, "Sign in required")
+    return user
+
+
+@app.get("/api/saved-wishlists")
+def saved_wishlists(request: Request, db=Depends(get_db)):
+    user = require_user(request, db)
+    rows = db.execute("""SELECT users.username, users.display_name AS name
+        FROM saved_wishlists JOIN users ON users.id = saved_wishlists.owner_id
+        WHERE saved_wishlists.user_id = ? ORDER BY users.username, users.id""", (user["id"],))
+    return {"wishlists": [dict(row) for row in rows]}
+
+
+@app.put("/api/saved-wishlists/{username}")
+def save_wishlist(username: str, request: Request, db=Depends(get_db)):
+    user = require_user(request, db)
+    owner = lookup(db, 'users', username)
+    if not owner:
+        raise HTTPException(404, "No wishlist")
+    if user["id"] == owner["id"]:
+        raise HTTPException(400, "Your wishlist is already available in your account")
+    db.execute("INSERT INTO saved_wishlists(user_id, owner_id) VALUES (?, ?) ON CONFLICT(user_id, owner_id) DO NOTHING", (user["id"], owner["id"]))
+    return {"saved": True}
+
+
+@app.delete("/api/saved-wishlists/{username}")
+def unsave_wishlist(username: str, request: Request, db=Depends(get_db)):
+    user = require_user(request, db)
+    owner = lookup(db, 'users', username)
+    if owner:
+        db.execute("DELETE FROM saved_wishlists WHERE user_id = ? AND owner_id = ?", (user["id"], owner["id"]))
+    return {"saved": False}
 
 
 @app.post("/api/wishlists/{username}/items")
