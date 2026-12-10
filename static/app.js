@@ -287,15 +287,10 @@ async function loadSavedWishlists() {
   }
 }
 $('#retry-saved').onclick = loadSavedWishlists;
-addEventListener('click', event => {
-  if (!event.target.closest('#saved-wishlists')) $('#saved-wishlists').open = false;
-});
-addEventListener('keydown', event => {
-  if (event.key === 'Escape' && $('#saved-wishlists').open) {
-    $('#saved-wishlists').open = false;
-    $('#saved-wishlists summary').focus();
-  }
-});
+function closeSavedLists() {
+  $('#saved-wishlists').hidden = true;
+  $('#open-saved-wishlists')?.setAttribute('aria-expanded', 'false');
+}
 let savedNoticeTimer;
 function clearSavedNotice() {
   clearTimeout(savedNoticeTimer);
@@ -331,7 +326,8 @@ function setWishlistSaving(data) {
   };
 }
 function setAccount(user) {
-  $('#saved-wishlists').hidden = !user;
+  closeSavedLists();
+  document.body.append($('#saved-wishlists'));
   if (user) void loadSavedWishlists();
   else { ++savedLoadVersion; $('#saved-list').replaceChildren(); }
 
@@ -350,6 +346,16 @@ function setAccount(user) {
   const menu = el('div', null, 'account-menu');
   const options = el('div', null, 'account-options'); options.hidden = true;
   const ownList = el('a', 'My wishlist'); ownList.href = '/' + encodeURIComponent(user.username);
+  const savedEntry = el('div', null, 'saved-menu-entry');
+  const savedButton = el('button', 'Saved wishlists'); savedButton.type = 'button';
+  savedButton.id = 'open-saved-wishlists';
+  savedButton.setAttribute('aria-expanded', 'false');
+  savedButton.setAttribute('aria-controls', 'saved-wishlists');
+  savedButton.onclick = () => {
+    const panel = $('#saved-wishlists'); panel.hidden = !panel.hidden;
+    savedButton.setAttribute('aria-expanded', String(!panel.hidden));
+  };
+  savedEntry.append(savedButton, $('#saved-wishlists'));
   const logout = el('button', 'Log out', 'account-logout'); logout.type = 'button';
   logout.onclick = async () => {
     logout.disabled = true;
@@ -367,10 +373,11 @@ function setAccount(user) {
     avatar.append(image);
   } else avatar.textContent = user.username.slice(0, 1).toUpperCase();
   avatar.onclick = event => {
+    closeSavedLists();
     options.hidden = !options.hidden; avatar.setAttribute('aria-expanded', String(!options.hidden));
     if (!options.hidden && event.detail === 0) ownList.focus();
   };
-  options.append(ownList, logout); menu.append(avatar, options); $('#account-slot').replaceChildren(menu);
+  options.append(ownList, savedEntry, logout); menu.append(avatar, options); $('#account-slot').replaceChildren(menu);
 }
 function showNotice(message, {duration = 0, source = ''} = {}) {
   const island = $('#save-progress');
@@ -539,6 +546,7 @@ addEventListener('keydown', event => {
     if (options?.contains(document.activeElement)) $('.account-avatar').focus();
     if (options) options.hidden = true;
     $('.account-avatar')?.setAttribute('aria-expanded', 'false');
+    closeSavedLists();
   }
 });
 document.addEventListener('pointerdown', event => {
@@ -548,6 +556,7 @@ document.addEventListener('pointerdown', event => {
   if (!$('.account-menu')?.contains(event.target)) {
     const options = $('.account-options'); if (options) options.hidden = true;
     $('.account-avatar')?.setAttribute('aria-expanded', 'false');
+    closeSavedLists();
   }
 });
 function clearPreview() {

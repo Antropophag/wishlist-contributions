@@ -270,14 +270,12 @@ body:has(#editor-sheet[open]){overflow:hidden}
 .wishlist-header h1{margin:0;flex:none}
 .wishlist-tools{display:flex;align-items:center;gap:4px;font:13px/1.6 'Courier New',monospace}
 #wishlist-actions{position:relative}
-#save-wishlist,#saved-wishlists summary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px;border:0;border-radius:4px;cursor:pointer;white-space:nowrap}
+#save-wishlist{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px;border:0;border-radius:4px;cursor:pointer;white-space:nowrap}
 .wishlist-tools svg{width:20px;height:20px;flex:none}
 #save-wishlist[aria-pressed=true] svg{fill:currentColor}
-#saved-wishlists summary{list-style:none}
-#saved-wishlists summary::-webkit-details-marker{display:none}
-#saved-wishlists summary:hover,#saved-wishlists[open] summary{background:#f2f2f2}
-#saved-wishlists summary:focus-visible{outline:2px solid #2459bd;outline-offset:4px}
-.saved-panel{position:absolute;z-index:8;right:0;top:calc(100% + 8px);width:300px;max-width:100%;max-height:60dvh;overflow:auto;padding:12px 16px;background:white;border:1px solid #ddd;border-radius:6px}
+.saved-menu-entry{position:relative}
+#open-saved-wishlists{width:100%}
+.saved-panel{position:absolute;z-index:8;right:0;bottom:calc(100% + 6px);width:280px;max-width:calc(100vw - 32px);max-height:60dvh;overflow:auto;padding:12px 16px;background:white;border:1px solid #ddd;border-radius:6px;font:13px/1.6 'Courier New',monospace}
 #saved-list{list-style:none;padding:0;margin:0}
 #saved-list a{display:block;padding:10px 0;overflow-wrap:anywhere;min-height:44px}
 #saved-list span,#saved-status,#save-wishlist-status{color:#555}
@@ -287,5 +285,5 @@ body:has(#editor-sheet[open]){overflow:hidden}
 @media(max-width:720px){
  .wishlist-tools{gap:0}
  .wishlist-tools .tool-label{display:none}
- #save-wishlist,#saved-wishlists summary{width:44px;padding:10px}
+ #save-wishlist{width:44px;padding:10px}
 }

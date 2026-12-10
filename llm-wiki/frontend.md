@@ -111,3 +111,9 @@ The bookmark notice timer is shared by the status element and cleared when a
 wishlist load starts or rebinds the save control. A timer from an earlier load
 cannot erase the next success message. A Playwright clock regression verifies
 the new message remains visible for its full three-second lifetime.
+
+Profile-navigation review: Saved wishlists is now the second signed-in profile
+menu entry, immediately after My wishlist in DOM and visual order. Browsing
+bookmarks no longer uses a header control; the contextual save action remains
+separate. Keyboard ordering is covered, including WebKit's full keyboard-access
+Alt+Tab convention.

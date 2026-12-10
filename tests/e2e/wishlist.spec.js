@@ -18,6 +18,10 @@ async function signIn(page, username = newUser(), expectedSuccess = true) {
   }
   return username;
 }
+async function openSavedWishlists(page) {
+  if (!await page.locator('.account-options').isVisible()) await page.locator('.account-avatar').click();
+  await page.getByRole('button', {name: 'Saved wishlists', exact: true}).click();
+}
 async function addGift(page, title = 'Coffee grinder', withPhoto = false) {
   await page.getByRole('textbox', {name: 'Title', exact: true}).fill(title);
   await page.getByRole('textbox', {name: 'Description', exact: true}).fill('First line\nSecond line');
@@ -1051,19 +1055,19 @@ test('saved friend wishlists persist across sessions and can be removed', async 
   await expect(page.getByRole('button', {name: 'Remove from saved'})).toHaveAttribute('aria-pressed', 'true');
   await page.goto('/' + viewer);
   await expect(page.locator('#wishlist-actions')).toBeHidden();
-  await page.locator('#saved-wishlists summary').click();
+  await openSavedWishlists(page);
   await page.locator('#saved-list').getByRole('link', {name: friend, exact: true}).click();
   await expect(page.getByRole('button', {name: 'Remove from saved'})).toBeVisible();
   const context = await browser.newContext();
   const other = await context.newPage();
   await signIn(other, viewer);
   await other.goto('/' + viewer);
-  await other.locator('#saved-wishlists summary').click();
+  await openSavedWishlists(other);
   await expect(other.locator('#saved-list').getByRole('link', {name: friend, exact: true})).toBeVisible();
   await context.close();
   await page.getByRole('button', {name: 'Remove from saved'}).click();
   await expect(save).toHaveAttribute('aria-pressed', 'false');
-  await page.locator('#saved-wishlists summary').click();
+  await openSavedWishlists(page);
   await expect(page.locator('#saved-status')).toContainText('No saved wishlists yet');
   await page.context().clearCookies();
   await page.reload();
@@ -1075,7 +1079,7 @@ test('saved wishlists load failure can be retried without hiding public gifts', 
   await signIn(page);
   await page.route('**/api/saved-wishlists', route => route.fulfill({status: 503, body: '{}'}));
   await page.reload();
-  await page.locator('#saved-wishlists summary').click();
+  await openSavedWishlists(page);
   await expect(page.locator('#saved-status')).toContainText('Could not load');
   await expect(page.locator('#empty')).toContainText('The list is empty');
   await page.unroute('**/api/saved-wishlists');
@@ -1086,7 +1090,7 @@ test('saved wishlists load failure can be retried without hiding public gifts', 
 test('late wishlist and saved-list JSON cannot overwrite newer loads or a 404', async ({page}) => {
   const user = await signIn(page);
   await page.goto('/' + user);
-  await expect(page.locator('#saved-wishlists')).toBeVisible();
+  await expect(page.locator('.account-avatar')).toBeVisible();
   // Delay JSON consumption, not just response headers: guards must run after json().
   await page.addInitScript(() => {
     const originalFetch = window.fetch;
@@ -1106,7 +1110,7 @@ test('late wishlist and saved-list JSON cannot overwrite newer loads or a 404', 
     };
   });
   await page.reload();
-  await expect(page.locator('#saved-wishlists')).toBeVisible();
+  await expect(page.locator('.account-avatar')).toBeVisible();
   const wishlistPath = '/api/wishlists/' + user;
   let wishlist = {owner: {username: 'old-friend', name: 'Old friend'}, mine: false, can_save: true, saved: false, items: []};
   let missing = false;
@@ -1149,7 +1153,7 @@ test('late wishlist and saved-list JSON cannot overwrite newer loads or a 404', 
   bookmarks = [{username: 'new-friend', name: 'New friend'}];
   await page.evaluate(() => document.querySelector('#retry-saved').onclick());
   await release();
-  await page.locator('#saved-wishlists summary').click();
+  await openSavedWishlists(page);
   await expect(page.locator('#saved-list a')).toHaveCount(1);
   await expect(page.locator('#saved-list a')).toHaveAttribute('href', '/new-friend');
 });
@@ -1171,4 +1175,22 @@ test('a previous wishlist load cannot clear a newer save notice', async ({page})
   await expect(page.locator('#save-wishlist-status')).toHaveText('Removed from saved.');
   await page.clock.runFor(2000);
   await expect(page.locator('#save-wishlist-status')).toHaveText('');
+});
+
+
+test('saved wishlists follow My wishlist in profile visual and keyboard order', async ({page, browserName}) => {
+  await signIn(page);
+  await page.reload();
+  const avatar = page.locator('.account-avatar');
+  await avatar.focus(); await page.keyboard.press('Enter');
+  await expect(page.getByRole('link', {name: 'My wishlist', exact: true})).toBeFocused();
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  const saved = page.getByRole('button', {name: 'Saved wishlists', exact: true});
+  await expect(saved).toBeFocused();
+  const ownBox = await page.getByRole('link', {name: 'My wishlist', exact: true}).boundingBox();
+  const savedBox = await saved.boundingBox();
+  expect(savedBox.y).toBeGreaterThan(ownBox.y);
+  await expect(page.locator('.wishlist-header #open-saved-wishlists')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#saved-status')).toContainText('No saved wishlists yet');
 });
