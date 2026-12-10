@@ -21,6 +21,7 @@ from starlette.background import BackgroundTask
 from app.telemetry import PROPAGATOR, RequestTelemetry, start_metrics, PROVIDER, ingest_browser, accept_browser_batch, operation, measured, TRACER, OPERATIONS
 import psycopg
 from app.db import connect, guest, lookup, normalize, Postgres
+from app.pg import close_pool
 from app.storage import Store
 from app.middleware import RequestBodyLimitMiddleware
 from authlib.integrations.starlette_client import OAuth
@@ -45,6 +46,11 @@ DATABASE_PATH = DATA / "wishlist.sqlite"
 @asynccontextmanager
 async def lifespan(app):
     logging.getLogger("uvicorn.access").disabled = True  # Sanitized, trace-correlated summaries replace raw URL/query logs.
+    if os.getenv("WISHLIST_DATABASE_URL"):
+        # Pay the initial TLS/authentication cost before serving the first visitor.
+        def warm_database():
+            connect(DATABASE_PATH, initialize=False).close()
+        await run_in_threadpool(warm_database)
     metrics = start_metrics(DATABASE_PATH)
     try:
         yield
@@ -52,11 +58,12 @@ async def lifespan(app):
         if metrics:
             await run_in_threadpool(metrics[0].shutdown)
             metrics[0].server_close()
+        await run_in_threadpool(close_pool)
         await run_in_threadpool(PROVIDER.force_flush, 1000)
 
 app = FastAPI(lifespan=lifespan)
 # Initialize/migrate once, not on every request. Routes use isolated connections.
-db = connect(DATABASE_PATH)
+db = None if os.getenv("WISHLIST_DATABASE_URL") else connect(DATABASE_PATH)
 
 
 def get_db():
@@ -94,6 +101,13 @@ class NameIn(BaseModel):
     name: str = Field(max_length=60)
 
 
+def get_account_db(request: Request):
+    if request.session.get('sub'):
+        yield from get_db()
+    else:
+        yield None
+
+
 def session_user(request: Request, db):
     sub = request.session.get("sub")
     if not sub:
@@ -120,7 +134,7 @@ def photos_of(item_id, db):
             db.execute("SELECT * FROM item_images WHERE item_id = ? ORDER BY position, id", (item_id,))]
 
 
-def item_json(row, mine: bool, db, links=None, reserved=None, reserved_by=None) -> dict:
+def item_json(row, mine: bool, db, links=None, reserved=None, reserved_by=None, photos=None) -> dict:
     if reserved is None:
         reservation = db.execute("SELECT guests.name FROM reservations JOIN guests ON guests.id = reservations.guest_id WHERE item_id = ?", (row["id"],)).fetchone()
         reserved = bool(reservation)
@@ -131,7 +145,7 @@ def item_json(row, mine: bool, db, links=None, reserved=None, reserved_by=None) 
         "description": row["description"],
         "price": row["price"],
         "image": store.url(row["image_key"]),
-        "photos": photos_of(row["id"], db),
+        "photos": photos_of(row["id"], db) if photos is None else photos,
         "links": links_of(row["id"], db) if links is None else links,
         "reserved": bool(reserved),
         **({"reserved_by": reserved_by} if mine and reserved else {}),
@@ -210,7 +224,7 @@ async def security_headers(request: Request, call_next):
 
 
 @app.get("/api/me")
-def me(request: Request, db=Depends(get_db)):
+def me(request: Request, db=Depends(get_account_db)):
     user = session_user(request, db)
     if not user:
         return {"user": None}
@@ -307,6 +321,25 @@ def logout(request: Request):
 
 @app.get("/api/wishlists/{username}")
 def wishlist(username: str, request: Request, db=Depends(get_db)):
+    if isinstance(db, Postgres):
+        # One snapshot and one round trip, including empty lists. Independent
+        # aggregates avoid multiplying links by photos in the result set.
+        with operation("wishlist.snapshot"):
+            rows = db.execute("""SELECT u.username, u.display_name, u.avatar, u.sub = ? AS mine,
+                i.id, i.title, i.description, i.price, i.image_key, g.name AS reserved_by,
+                ARRAY(SELECT url FROM links WHERE item_id=i.id ORDER BY id) AS urls,
+                ARRAY(SELECT ARRAY[id,image_key] FROM item_images WHERE item_id=i.id ORDER BY position,id) AS images
+                FROM users u LEFT JOIN items i ON i.owner_id=u.id
+                LEFT JOIN reservations r ON r.item_id=i.id LEFT JOIN guests g ON g.id=r.guest_id
+                WHERE u.username_key=? ORDER BY i.position,i.id""", (request.session.get('sub'), normalize(username))).fetchall()
+        if not rows:
+            raise HTTPException(404, "No wishlist")
+        owner = rows[0]; mine = bool(owner['mine'])
+        with operation("wishlist.build_response"):
+            return {"owner": {"username": owner['username'], "name": owner['display_name'], "avatar": owner['avatar']},
+                    "mine": mine, "items": [item_json(row, mine, db, row['urls'], row['reserved_by'] is not None,
+                        row['reserved_by'], [{"id": pid, "url": store.url(key), "preview": store.preview_url(key)}
+                                             for pid, key in row['images']]) for row in rows if row['id'] is not None]}
     with operation("wishlist.owner"):
         owner = lookup(db, 'users', username)
         if not owner:
@@ -597,7 +630,7 @@ def document_response():
 
 
 @app.get("/")
-def root(request: Request, db=Depends(get_db)):
+def root(request: Request, db=Depends(get_account_db)):
     user = session_user(request, db)
     if user:
         return RedirectResponse(f"/{quote(user['username'], safe='')}")

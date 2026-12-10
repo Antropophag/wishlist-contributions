@@ -1,5 +1,6 @@
 """Request-scoped PostgreSQL connection. Only Wishlist writers share this lock."""
-import psycopg
+from threading import Lock
+from psycopg_pool import ConnectionPool
 from app.telemetry import measured, operation
 
 
@@ -13,9 +14,27 @@ def row_factory(cursor):
     return lambda values: Row(zip(columns, values))
 
 
+_pool = None
+_pool_lock = Lock()
+
+
+def close_pool():
+    global _pool
+    with _pool_lock:
+        if _pool is not None:
+            _pool.close()
+            _pool = None
+
+
 class Postgres:
     def __init__(self, url):
-        self.raw = psycopg.connect(url, row_factory=row_factory, connect_timeout=4)
+        global _pool
+        with _pool_lock:
+            if _pool is None:
+                _pool = ConnectionPool(url, min_size=2, max_size=8, timeout=5,
+                                       kwargs={'row_factory': row_factory, 'connect_timeout': 4}, open=True)
+            self.pool = _pool
+        self.raw = self.pool.getconn()
 
     def execute(self, sql, parameters=()):
         verb = sql.lstrip().split(None, 1)[0].lower()
@@ -37,4 +56,4 @@ class Postgres:
         return self.raw.rollback()
 
     def close(self):
-        self.raw.close()
+        self.pool.putconn(self.raw)

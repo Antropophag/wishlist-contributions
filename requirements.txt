@@ -13,3 +13,4 @@ opentelemetry-exporter-otlp-proto-http==1.45.2
 prometheus-client==0.26.0
 
 psycopg[binary]==3.3.4
+psycopg-pool==3.3.4

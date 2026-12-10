@@ -105,3 +105,11 @@ def test_wishlist_and_reservation_backend_trees(traced):
         assert server.parent.span_id == int('cd'*8, 16)
         phases_found = {s.name for s in spans if s.context.trace_id == int('ab'*16, 16) and s.parent}
         assert phases | {'db.select', 'db.connect', 'db.commit'} <= phases_found
+
+def test_anonymous_account_and_home_do_not_borrow_database_connections(traced):
+    client, exporter = traced
+    client.cookies.clear()
+    exporter.clear()
+    assert client.get('/api/me').json() == {'user': None}
+    assert client.get('/').status_code == 200
+    assert not any(span.name == 'db.connect' for span in exporter.get_finished_spans())
