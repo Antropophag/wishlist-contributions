@@ -1,4 +1,4 @@
-# Source of truth: generate/validate workflows with quality-graph 0.2.0.
+# Source of truth: generate/validate workflows with quality-graph 0.2.7.
 # The supported declaration filename is qg.yaml (not qg.yml).
 version: 0
 provider:
@@ -8,8 +8,9 @@ provider:
     merge:
       required: true
     runtime:
-      action: alchemmist/quality-graph@3b0cf7d8a33215d5a3bb5521b4e0e41c18e8cb7c
-      publisher-action: alchemmist/quality-graph@3b0cf7d8a33215d5a3bb5521b4e0e41c18e8cb7c
+      action: alchemmist/quality-graph@58ca63b00c07e55ae4c7de0aac4669327269b2be
+      publication: workflow-run
+      publisher-action: alchemmist/quality-graph@58ca63b00c07e55ae4c7de0aac4669327269b2be
       upload-artifact-action: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
 
 profiles:

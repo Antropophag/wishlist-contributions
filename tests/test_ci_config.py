@@ -9,9 +9,9 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECTS = {'desktop-chromium', 'desktop-firefox', 'mobile-chromium', 'mobile-webkit'}
-CHECKS = {'graph', 'workflow-syntax', 'python-syntax', 'javascript-syntax', 'unit', 'python-audit', 'npm-audit', 'image-optimizer'}
+CHECKS = {'graph', 'docs-language', 'workflow-syntax', 'python-syntax', 'javascript-syntax', 'unit', 'python-audit', 'npm-audit', 'image-optimizer'}
 E2E_NODES = {'e2e-' + project for project in PROJECTS}
-RUNTIME = 'alchemmist/quality-graph@3b0cf7d8a33215d5a3bb5521b4e0e41c18e8cb7c'
+RUNTIME = 'alchemmist/quality-graph@58ca63b00c07e55ae4c7de0aac4669327269b2be'
 
 
 def load(path):
@@ -40,8 +40,8 @@ def test_quality_graph_contains_all_checks_and_browser_projects():
     assert graph['provider']['configuration']['runtime']['action'] == RUNTIME
     assert graph['provider']['configuration']['runtime']['publisher-action'] == RUNTIME
     requirements = (ROOT / 'requirements-quality.txt').read_text()
-    assert 'quality-graph-cli==0.2.0' in requirements
-    assert 'quality-graph-github==0.2.0' in requirements
+    assert 'quality-graph-cli==0.2.7' in requirements
+    assert 'quality-graph-github==0.2.7' in requirements
 
 
 def test_generated_checks_are_read_only_secretless_and_enforced():
@@ -66,7 +66,13 @@ def test_generated_checks_are_read_only_secretless_and_enforced():
 def test_trusted_publisher_does_not_checkout_pr_code():
     workflow = load('.github/workflows/quality-graph-publish.yml')
     assert 'pull_request_target' not in trigger(workflow)
-    for job in workflow['jobs'].values():
+    assert set(workflow['jobs']) == {'publish', 'command', 'recover'}
+    recover = workflow['jobs']['recover']
+    assert recover['permissions'] == {'actions': 'write'}
+    assert recover['needs'] == 'command'
+    for step in recover['steps']:
+        assert 'uses' not in step and '${{' not in step['run']
+    for job in (workflow['jobs']['publish'], workflow['jobs']['command']):
         for step in job['steps']:
             assert step['uses'] == RUNTIME
             assert step.get('with', {}).get('operation') != 'collect'

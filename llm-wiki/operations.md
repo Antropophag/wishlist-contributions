@@ -51,8 +51,8 @@ uv run --python 3.13 --with-requirements requirements-quality.txt qg validate
 
 ## Quality Graph
 
-`qg.yaml`, не qg.yml; Quality Graph CLI/GitHub provider0.2.0, runtime/publisher
-immutable release SHA `3b0cf7d8a33215d5a3bb5521b4e0e41c18e8cb7c`.
+`qg.yaml` (not qg.yml); Quality Graph CLI/GitHub provider 0.2.7, runtime/publisher
+immutable release SHA `58ca63b00c07e55ae4c7de0aac4669327269b2be`.
 На baseline12 blocking nodes: graph, workflow syntax(actionlint), Python/JS syntax,
 native image-optimizer contracts/audit, pytest, Python/npm audits и4browser jobs.
 
