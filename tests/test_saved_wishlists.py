@@ -19,7 +19,7 @@ def account(sub, **kwargs):
 
 
 def seed():
-    for sub, username in [('alice', 'Alice'), ('bob', 'Боб'), ('eve', 'Eve')]:
+    for sub, username in [('alice', 'Alice'), ('bob', '\u0411\u043e\u0431'), ('eve', 'Eve')]:
         db.execute('INSERT INTO users(sub, username) VALUES (?, ?)', (sub, username))
     db.commit()
 
@@ -27,19 +27,19 @@ def seed():
 def test_saved_lists_are_private_idempotent_and_follow_renames():
     seed()
     with account('alice') as alice, account('eve') as eve, TestClient(app) as guest:
-        for method, url in [('get', '/api/saved-wishlists'), ('put', '/api/saved-wishlists/Боб'), ('delete', '/api/saved-wishlists/Боб')]:
+        for method, url in [('get', '/api/saved-wishlists'), ('put', '/api/saved-wishlists/\u0411\u043e\u0431'), ('delete', '/api/saved-wishlists/\u0411\u043e\u0431')]:
             assert getattr(guest, method)(url).status_code == 401
         assert alice.put('/api/saved-wishlists/aLiCe').status_code == 400
         assert alice.put('/api/saved-wishlists/missing').status_code == 404
-        assert alice.put('/api/saved-wishlists/боб', headers={'origin': 'https://other.invalid'}).status_code == 403
+        assert alice.put('/api/saved-wishlists/\u0431\u043e\u0431', headers={'origin': 'https://other.invalid'}).status_code == 403
         for _ in range(2):
-            assert alice.put('/api/saved-wishlists/боб').json() == {'saved': True}
-        assert alice.get('/api/saved-wishlists').json() == {'wishlists': [{'username': 'Боб', 'name': ''}]}
-        assert alice.get('/api/wishlists/боб').json()['saved'] is True
+            assert alice.put('/api/saved-wishlists/\u0431\u043e\u0431').json() == {'saved': True}
+        assert alice.get('/api/saved-wishlists').json() == {'wishlists': [{'username': '\u0411\u043e\u0431', 'name': ''}]}
+        assert alice.get('/api/wishlists/\u0431\u043e\u0431').json()['saved'] is True
         assert eve.get('/api/saved-wishlists').json() == {'wishlists': []}
-        assert eve.delete('/api/saved-wishlists/Боб').status_code == 200
-        assert alice.get('/api/wishlists/боб').json()['saved'] is True
-        public = guest.get('/api/wishlists/боб')
+        assert eve.delete('/api/saved-wishlists/\u0411\u043e\u0431').status_code == 200
+        assert alice.get('/api/wishlists/\u0431\u043e\u0431').json()['saved'] is True
+        public = guest.get('/api/wishlists/\u0431\u043e\u0431')
         assert public.json()['saved'] is False
         assert public.json()['can_save'] is False
         assert public.headers['cache-control'] == 'no-store'
@@ -58,7 +58,7 @@ def test_concurrent_saves_have_one_bookmark_and_deletion_cascades():
     seed()
     def save(_):
         with account('alice') as client:
-            return client.put('/api/saved-wishlists/Боб').status_code
+            return client.put('/api/saved-wishlists/\u0411\u043e\u0431').status_code
     with ThreadPoolExecutor(max_workers=4) as pool:
         assert list(pool.map(save, range(8))) == [200] * 8
     assert db.execute('SELECT COUNT(*) FROM saved_wishlists').fetchone()[0] == 1

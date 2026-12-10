@@ -98,11 +98,11 @@ mobile Chromium/WebKit. Snapshot1e5e35b:40scenarios ×4 =160checks.
 
 Dynamic Island: только активное сохранение показывает spinner. Для текстовых уведомлений `showNotice(message, {duration, source})`: без duration закрывается вручную, ошибка ссылки исчезает через 3,5 с.
 
-Сохранённые списки (issue #1): после входа на чужой странице доступна кнопка
-`Save wishlist` / `Remove from saved`. Справа в строке логотипа расположены сохранение и раскрываемый `Saved wishlists` с личными ссылками, loading/empty/error
-states и Retry. На узких экранах подписи заменены SVG-иконками с доступными
-именами; список раскрывается поверх контента, закрывается по Escape/клику
-снаружи и не занимает вертикальное место. Успешное уведомление исчезает через
-3 секунды. Ошибка сохранения оставляет прежнее состояние кнопки; повторный
-запрос безопасен. Публичный просмотр не зависит от загрузки закладок. Имена
-рендерятся через textContent, ссылки строятся из закодированного username.
+Saved wishlists (issue #1): signed-in visitors can use `Save wishlist` /
+`Remove from saved` on another user's page. The controls and `Saved wishlists`
+dropdown sit beside the wordmark, with private links and loading/empty/error
+states plus Retry. Narrow screens use SVG icons with accessible names. The list
+overlays content and closes on Escape or an outside click without taking up
+vertical space. Success feedback disappears after three seconds. Failed writes
+preserve the previous button state; retrying is safe. Public viewing does not
+depend on bookmark loading. Names use textContent and links encode usernames.

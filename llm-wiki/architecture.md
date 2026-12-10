@@ -81,24 +81,25 @@ uncapped body read; owner authorization на route всё равно обяза�
 
 Opt in with `WISHLIST_DATABASE_URL`; without it existing SQLite behavior is retained. Provision an empty UTF-8 PostgreSQL database, then run `DATABASE_URL=… python migrations/import_wishlist.py <sqlite-path>` with the URL supplied via a Secret, not in shell history. The importer uses a consistent read transaction and a single target transaction, verifies every row, adds Python NFKC/casefold lookup keys and reseeds identities. A per-database transaction advisory lock serializes app writers, including reserve/release. Rehearsal on a read-only live PVC: all 100 rows matched on isolated PostgreSQL 18. A separate synthetic simultaneous two-guest HTTP reservation returned 200/409. This is not a production switch receipt.
 
-### Сохранённые вишлисты друзей (issue #1, 2026-12-10)
+### Saved friends' wishlists (issue #1, 2026-12-10)
 
-`saved_wishlists`: составной PK `(user_id, owner_id)`,
-оба FK на users с cascade, CHECK запрещает свой список. Закладки приватны и
-следуют за переименованием владельца. Аддитивная схема создаётся при startup
-SQLite/PostgreSQL; в PostgreSQL используется существующий transaction advisory
-lock. Старые данные не переписываются.
+`saved_wishlists` uses a composite primary key `(user_id, owner_id)`, cascading
+foreign keys to users, and a CHECK constraint rejecting self-bookmarks. Private
+bookmarks follow owner renames. SQLite/PostgreSQL create the additive schema at
+startup; PostgreSQL uses the existing transaction advisory lock. Existing data
+is preserved.
 
-`GET /api/saved-wishlists` возвращает только закладки текущей OIDC session.
-`PUT/DELETE /api/saved-wishlists/{username}` идемпотентны; чужой user_id не принимают.
-PUT отклоняет свой/несуществующий список. Wishlist response содержит `can_save`
-и viewer-specific `saved`; no-store и существующая CSRF-защита сохранены.
-Импорт SQLite→PostgreSQL переносит закладки и принимает старые базы без этой таблицы.
-DELETE закладки намеренно возвращает `200 {saved:false}`, даже если владелец
-уже отсутствует: это подтверждение требуемого конечного состояния, а не проверка
-существования списка. Для проверки существования используется GET wishlist
-(404), а PUT отсутствующего владельца отклоняется. Такой контракт позволяет
-безопасно повторять удаление после потери ответа.
+`GET /api/saved-wishlists` returns bookmarks for the current OIDC session only.
+`PUT/DELETE /api/saved-wishlists/{username}` are idempotent and accept no user_id.
+PUT rejects self-bookmarks and missing owners. Wishlist responses include
+viewer-specific `saved` and `can_save`; no-store and CSRF protection remain.
+SQLite-to-PostgreSQL import preserves bookmarks and accepts older databases
+without this table.
+
+DELETE intentionally returns `200 {saved:false}` even when the owner no longer
+exists: it confirms the requested final state, not wishlist existence. GET
+wishlist returns 404 for a missing owner, and PUT rejects that owner. This
+contract supports safe retries after a lost response.
 
 PUT/DELETE saved-wishlist handlers explicitly commit before returning success.
 Request-scoped dependency cleanup alone runs too late to replace an already-sent

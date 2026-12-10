@@ -164,28 +164,28 @@ trace не обязательно сохранится; queue/sampling могу�
 Исторические traces могут уйти по retention. Репозиторные обезличенные evidence
 нужны именно поэтому; не обещать вечную доступность trace по ID.
 
-### Проверка сохранённых списков
+### Saved-wishlist verification
 
-`tests/test_saved_wishlists.py`: приватность, CSRF, Unicode lookup, идемпотентность,
-конкурентные saves, переименование, cascade, повторная миграция SQLite.
-`tests/test_saved_postgres.py` запускается опционально с
-`WISHLIST_TEST_POSTGRES_URL` на **изолированном тестовом** PostgreSQL: создаёт и
-удаляет собственные уникальные схемы; проверяет импорт старой/новой SQLite,
-повторный startup migration и API save/list/delete. На production не запускать.
-Локально проверено 2026-12-10 на временном PostgreSQL 18: 2 сценария прошли.
-Playwright проверяет сохранение между OIDC-сессиями, удаление, недоступность для
-гостя, ошибки записи/чтения и Retry во всех четырёх профилях.
-Полная локальная проверка этой доработки: 82 pytest (включая 2 PostgreSQL),
-178 Playwright passed / 2 штатных skips, qg validate, Python/JS syntax,
-image-optimizer contracts и Python/npm dependency audits — успешно.
-Визуально проверены desktop 1280px и mobile 320px на синтетических аккаунтах.
-Это локальные результаты, не свидетельство production rollout.
+`tests/test_saved_wishlists.py` covers privacy, CSRF, Unicode lookup, idempotency,
+concurrent saves, renames, cascade deletion, and repeated SQLite migration.
+`tests/test_saved_postgres.py` runs optionally with `WISHLIST_TEST_POSTGRES_URL`
+against an isolated test PostgreSQL server. It creates and removes uniquely
+named schemas and checks old/new SQLite import, repeated startup migration,
+and save/list/delete APIs. Never run this against production.
+Two scenarios passed locally on temporary PostgreSQL 18 on 2026-12-10.
+Playwright covers persistence across OIDC sessions, removal, guest restrictions,
+read/write failures and Retry in all four profiles.
+The original full local verification passed: 82 pytest checks (including two
+PostgreSQL scenarios), 178 Playwright checks with two expected skips, qg validate,
+Python/JavaScript syntax, optimizer contracts, and Python/npm dependency audits.
+Desktop 1280px and mobile 320px were inspected with synthetic accounts.
+These are local results, not evidence of a production rollout.
 
-Разбор review PR #2: Playwright `late wishlist and saved-list JSON` задерживает
-сам `response.json()`, запускает более новый load и проверяет owner/action URL,
-скрытие кнопки после 404 и список закладок. Все 4 профиля проходят. Проверена
-чувствительность теста: удаление каждого post-JSON version guard по отдельности
-даёт ожидаемую ошибку old/new owner; production guards не изменялись.
+PR #2 review: `late wishlist and saved-list JSON` delays response.json(), starts
+a newer load and verifies owner/action URL, hidden controls after a 404, and the
+bookmark list. All four profiles pass. Removing either post-JSON version guard
+individually produces the expected old/new owner failure; production guards
+were not changed.
 
 PR #2 follow-up: injected SQLite commit failures reproduced false HTTP 200 on
 both bookmark mutations. Explicit pre-response commits fix this; both regression
