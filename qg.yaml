@@ -81,6 +81,10 @@ nodes:
   graph:
     title: Quality Graph declaration and generated files
     run: qg validate
+  docs-language:
+    title: English publication language
+    needs: [graph]
+    run: python ci/check_language.py
   workflow-syntax:
     title: GitHub workflow syntax and expressions
     profile: workflow

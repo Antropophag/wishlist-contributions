@@ -156,3 +156,5 @@ publication, branch protection and actual deployment require the bootstrap/probe
 steps above; they were not exercised locally.
 
 `image-optimizer` is an additional blocking native Sharp/libvips test + npm audit gate; codec fixtures compare lossless decoded pixels, orientation, transparency and animation.
+
+The `docs-language` node checks tracked text for new Cyrillic lines. Pre-policy lines are grandfathered by path and content, not by directory. Translate legacy prose when editing it; do not extend the baseline. Review other languages and GitHub metadata manually.

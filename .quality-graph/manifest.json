@@ -6,7 +6,7 @@
     ]
   },
   "defaultBranch": "main",
-  "graphDigest": "320d6b018b783d110da5c5ee0627a5498dca418d233222d521c33c846821629e",
+  "graphDigest": "02fdca48d5172125e9efb1b1492ef98b3105e590922517d4f1f31e758c9337fd",
   "graphVersion": 0,
   "labels": {
     "enabled": false
@@ -37,6 +37,33 @@
       },
       "timeoutMinutes": 10,
       "title": "Quality Graph declaration and generated files"
+    },
+    {
+      "env": {},
+      "id": "docs-language",
+      "needs": [
+        "graph"
+      ],
+      "policy": {
+        "approvals": {
+          "files": false,
+          "findings": true,
+          "node": false
+        },
+        "blocking": true,
+        "blockingSeverities": [
+          "error"
+        ]
+      },
+      "profile": "default",
+      "result": {
+        "adapter": "exit-code"
+      },
+      "step": {
+        "run": "python ci/check_language.py"
+      },
+      "timeoutMinutes": 10,
+      "title": "English publication language"
     },
     {
       "env": {},

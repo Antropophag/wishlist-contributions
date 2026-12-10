@@ -42,7 +42,7 @@ jobs:
           adapter: exit-code
           report-path: ''
           command-outcome: ${{ steps.quality-command.outcome }}
-          graph-digest: 320d6b018b783d110da5c5ee0627a5498dca418d233222d521c33c846821629e
+          graph-digest: 02fdca48d5172125e9efb1b1492ef98b3105e590922517d4f1f31e758c9337fd
           approval-findings: 'true'
           approval-files: 'false'
           approval-node: 'false'
@@ -60,6 +60,58 @@ jobs:
         env:
           EXIT_CODE: ${{ steps.quality-result.outputs.exit-code }}
         run: exit "${EXIT_CODE:-2}"
+    timeout-minutes: 10
+  docs-language:
+    name: English publication language
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: 'false'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Install pinned Quality Graph toolchain
+        run: python -m pip install -r requirements-quality.txt
+      - run: python ci/check_language.py
+        name: Run English publication language
+        id: quality-command
+        continue-on-error: true
+      - name: Collect English publication language result
+        id: quality-result
+        if: always()
+        uses: alchemmist/quality-graph@3b0cf7d8a33215d5a3bb5521b4e0e41c18e8cb7c
+        with:
+          operation: collect
+          node-id: docs-language
+          title: English publication language
+          adapter: exit-code
+          report-path: ''
+          command-outcome: ${{ steps.quality-command.outcome }}
+          graph-digest: 02fdca48d5172125e9efb1b1492ef98b3105e590922517d4f1f31e758c9337fd
+          approval-findings: 'true'
+          approval-files: 'false'
+          approval-node: 'false'
+      - name: Upload English publication language result
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: quality-result-docs-language-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/quality-graph/docs-language.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Enforce English publication language result
+        if: always()
+        shell: bash
+        env:
+          EXIT_CODE: ${{ steps.quality-result.outputs.exit-code }}
+        run: exit "${EXIT_CODE:-2}"
+    needs:
+      - graph
     timeout-minutes: 10
   workflow-syntax:
     name: GitHub workflow syntax and expressions
@@ -96,7 +148,7 @@ jobs:
           adapter: exit-code
           report-path: ''
           command-outcome: ${{ steps.quality-command.outcome }}
-          graph-digest: 320d6b018b783d110da5c5ee0627a5498dca418d233222d521c33c846821629e
+          graph-digest: 02fdca48d5172125e9efb1b1492ef98b3105e590922517d4f1f31e758c9337fd
           approval-findings: 'true'
           approval-files: 'false'
           approval-node: 'false'
@@ -148,7 +200,7 @@ jobs:
           adapter: exit-code
           report-path: ''
           command-outcome: ${{ steps.quality-command.outcome }}
-          graph-digest: 320d6b018b783d110da5c5ee0627a5498dca418d233222d521c33c846821629e
+          graph-digest: 02fdca48d5172125e9efb1b1492ef98b3105e590922517d4f1f31e758c9337fd
           approval-findings: 'true'
           approval-files: 'false'
           approval-node: 'false'
@@ -205,7 +257,7 @@ jobs:
           adapter: exit-code
           report-path: ''
           command-outcome: ${{ steps.quality-command.outcome }}
-          graph-digest: 320d6b018b783d110da5c5ee0627a5498dca418d233222d521c33c846821629e
+          graph-digest: 02fdca48d5172125e9efb1b1492ef98b3105e590922517d4f1f31e758c9337fd
           approval-findings: 'true'
           approval-files: 'false'
           approval-node: 'false'
@@ -275,7 +327,7 @@ jobs:
           adapter: junit
           report-path: reports/image-optimizer.xml
           command-outcome: ${{ steps.quality-command.outcome }}
-          graph-digest: 320d6b018b783d110da5c5ee0627a5498dca418d233222d521c33c846821629e
+          graph-digest: 02fdca48d5172125e9efb1b1492ef98b3105e590922517d4f1f31e758c9337fd
           approval-findings: 'false'
           approval-files: 'false'
           approval-node: 'false'
@@ -329,7 +381,7 @@ jobs:
           adapter: junit
           report-path: reports/pytest.xml
           command-outcome: ${{ steps.quality-command.outcome }}
-          graph-digest: 320d6b018b783d110da5c5ee0627a5498dca418d233222d521c33c846821629e
+          graph-digest: 02fdca48d5172125e9efb1b1492ef98b3105e590922517d4f1f31e758c9337fd
           approval-findings: 'false'
           approval-files: 'false'
           approval-node: 'false'
@@ -391,7 +443,7 @@ jobs:
           adapter: exit-code
           report-path: reports/python-audit.log
           command-outcome: ${{ steps.quality-command.outcome }}
-          graph-digest: 320d6b018b783d110da5c5ee0627a5498dca418d233222d521c33c846821629e
+          graph-digest: 02fdca48d5172125e9efb1b1492ef98b3105e590922517d4f1f31e758c9337fd
           approval-findings: 'true'
           approval-files: 'false'
           approval-node: 'false'
@@ -455,7 +507,7 @@ jobs:
           adapter: exit-code
           report-path: reports/npm-audit.log
           command-outcome: ${{ steps.quality-command.outcome }}
-          graph-digest: 320d6b018b783d110da5c5ee0627a5498dca418d233222d521c33c846821629e
+          graph-digest: 02fdca48d5172125e9efb1b1492ef98b3105e590922517d4f1f31e758c9337fd
           approval-findings: 'true'
           approval-files: 'false'
           approval-node: 'false'
@@ -538,7 +590,7 @@ jobs:
           adapter: junit
           report-path: reports/playwright/junit.xml
           command-outcome: ${{ job.status }}
-          graph-digest: 320d6b018b783d110da5c5ee0627a5498dca418d233222d521c33c846821629e
+          graph-digest: 02fdca48d5172125e9efb1b1492ef98b3105e590922517d4f1f31e758c9337fd
           approval-findings: 'false'
           approval-files: 'false'
           approval-node: 'false'
@@ -626,7 +678,7 @@ jobs:
           adapter: junit
           report-path: reports/playwright/junit.xml
           command-outcome: ${{ job.status }}
-          graph-digest: 320d6b018b783d110da5c5ee0627a5498dca418d233222d521c33c846821629e
+          graph-digest: 02fdca48d5172125e9efb1b1492ef98b3105e590922517d4f1f31e758c9337fd
           approval-findings: 'false'
           approval-files: 'false'
           approval-node: 'false'
@@ -714,7 +766,7 @@ jobs:
           adapter: junit
           report-path: reports/playwright/junit.xml
           command-outcome: ${{ job.status }}
-          graph-digest: 320d6b018b783d110da5c5ee0627a5498dca418d233222d521c33c846821629e
+          graph-digest: 02fdca48d5172125e9efb1b1492ef98b3105e590922517d4f1f31e758c9337fd
           approval-findings: 'false'
           approval-files: 'false'
           approval-node: 'false'
@@ -802,7 +854,7 @@ jobs:
           adapter: junit
           report-path: reports/playwright/junit.xml
           command-outcome: ${{ job.status }}
-          graph-digest: 320d6b018b783d110da5c5ee0627a5498dca418d233222d521c33c846821629e
+          graph-digest: 02fdca48d5172125e9efb1b1492ef98b3105e590922517d4f1f31e758c9337fd
           approval-findings: 'false'
           approval-files: 'false'
           approval-node: 'false'
