@@ -1267,3 +1267,37 @@ test('desktop saved lists use a hover and keyboard flyout with bounded scrolling
   expect(panelBox.y).toBeGreaterThanOrEqual(10);
   expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(300);
 });
+
+
+test('current wishlist bookmark is an icon-only contextual action with a tooltip', async ({page}) => {
+  const friend = await signIn(page);
+  await page.context().clearCookies();
+  const user = await signIn(page);
+  await page.goto('/' + friend);
+  const button = page.locator('#save-wishlist');
+  await expect(button).toHaveAttribute('aria-label', 'Save wishlist');
+  await expect(button).toBeVisible();
+  expect((await button.textContent()).trim()).toBe('');
+  await expect(page.locator('#open-editor')).toBeHidden();
+  await button.focus();
+  await expect(page.getByRole('tooltip', {name: 'Save wishlist', exact: true})).toBeVisible();
+  if (page.viewportSize().width > 600) {
+    await button.blur(); await button.hover();
+    await expect(page.getByRole('tooltip', {name: 'Save wishlist', exact: true})).toBeVisible();
+    const action = await button.boundingBox(), title = await page.locator('h1').boundingBox(), list = await page.locator('#items').boundingBox();
+    expect(Math.abs(action.y + action.height / 2 - title.y - title.height / 2)).toBeLessThan(2);
+    expect(Math.abs(action.x + action.width - list.x - list.width)).toBeLessThan(2);
+  } else {
+    const action = await button.boundingBox(), avatar = await page.locator('.account-avatar').boundingBox();
+    expect(action.y).toBeGreaterThan(page.viewportSize().height - 80);
+    expect(action.x + action.width).toBeLessThan(avatar.x);
+    expect(await button.evaluate(node => getComputedStyle(node).borderRadius)).toBe('50%');
+  }
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await expect(button).toHaveAttribute('aria-label', 'Remove from saved');
+  await expect(page.locator('#save-wishlist-tooltip')).toHaveText('Remove from saved');
+  await page.goto('/' + user);
+  await expect(page.locator('#wishlist-actions')).toBeHidden();
+  if (page.viewportSize().width <= 600) await expect(page.locator('#open-editor')).toBeVisible();
+});

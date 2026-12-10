@@ -126,3 +126,8 @@ click, or an arrow key. A short cancellable pointer-leave delay permits diagonal
 movement into the list. ArrowRight returns focus to the entry; Escape closes the
 profile menu. Short lists use natural height; long lists scroll at about eight
 44px rows, capped by available viewport space. Both surfaces share a shadow token.
+The current-wishlist action is icon-only at all widths, with an accessible name,
+pressed state, and hover/keyboard-focus tooltip. On desktop it is centered with
+the wordmark and aligned to the gift-list edge. On mobile it is a round control
+in the shared bottom action area beside Add when both are present. Add remains
+owner-only; viewing a friend's wishlist never exposes the editor action.

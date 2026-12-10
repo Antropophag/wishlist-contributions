@@ -13,7 +13,7 @@
     <h1>Wishlist</h1>
     <div class="wishlist-tools">
       <div id="wishlist-actions" hidden>
-        <button id="save-wishlist" type="button" aria-label="Save wishlist" title="Save wishlist" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg><span class="tool-label">Save wishlist</span></button>
+        <button id="save-wishlist" type="button" aria-label="Save wishlist" aria-describedby="save-wishlist-tooltip" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg></button><span id="save-wishlist-tooltip" class="bookmark-tooltip" role="tooltip">Save wishlist</span>
         <span id="save-wishlist-status" role="status"></span>
       </div>
     </div>
@@ -68,7 +68,7 @@
     <p id="name-error" role="alert"></p>
   </form>
 </div>
-<button id="open-editor" type="button" aria-haspopup="dialog" hidden>＋ Add</button>
+<div id="page-actions"><button id="open-editor" type="button" aria-haspopup="dialog" hidden>＋ Add</button></div>
 <dialog id="editor-sheet" aria-labelledby="sheet-title"><header><strong id="sheet-title">Add gift</strong><button id="close-sheet" type="button" aria-label="Close gift editor" autofocus><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button></header></dialog>
 <section id="saved-wishlists" class="saved-panel" aria-label="Saved wishlists" hidden>
   <p id="saved-status" role="status"></p>

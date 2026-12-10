@@ -285,7 +285,6 @@ body:has(#editor-sheet[open]){overflow:hidden}
 @media(max-width:600px){.wishlist-header{margin-top:40px;gap:8px}}
 @media(max-width:720px){
  .wishlist-tools{gap:0}
- .wishlist-tools .tool-label{display:none}
  #save-wishlist{width:44px;padding:10px}
 }
 
@@ -303,4 +302,16 @@ body:has(#saved-sheet[open]){overflow:hidden}
  #saved-list{min-height:0;max-height:calc(var(--saved-max-height,364px) - 12px);overflow-y:auto;overscroll-behavior:contain}
  .account-options #saved-list a{min-height:44px;padding:12px 10px}
  #saved-status{margin:8px 10px}
+}
+
+#save-wishlist{width:44px;height:44px;padding:10px}
+.bookmark-tooltip{position:absolute;z-index:9;right:0;top:calc(100% + 8px);width:max-content;max-width:230px;padding:6px 10px;background:#222;color:white;border-radius:4px;font:12px/1.5 'Courier New',monospace;visibility:hidden;pointer-events:none}
+#wishlist-actions:has(#save-wishlist:hover) .bookmark-tooltip,#wishlist-actions:has(#save-wishlist:focus-visible) .bookmark-tooltip{visibility:visible}
+#wishlist-actions:has(#save-wishlist-status:not(:empty)) .bookmark-tooltip{visibility:hidden}
+#page-actions{position:fixed;right:72px;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;z-index:5}
+#page-actions #open-editor{position:static}
+@media(max-width:600px){
+ #page-actions #save-wishlist{border-radius:50%;background:#222;color:white}
+ #page-actions #save-wishlist:hover{background:#444}
+ #page-actions .bookmark-tooltip,#page-actions #save-wishlist-status{top:auto;bottom:calc(100% + 8px)}
 }

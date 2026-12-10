@@ -330,8 +330,8 @@ function setWishlistSaving(data) {
   button.disabled = false;
   const update = () => {
     const label = data.saved ? 'Remove from saved' : 'Save wishlist';
-    button.querySelector('.tool-label').textContent = label;
-    button.setAttribute('aria-label', label); button.title = label;
+    $('#save-wishlist-tooltip').textContent = label;
+    button.setAttribute('aria-label', label);
     button.setAttribute('aria-pressed', String(data.saved));
   };
   update();
@@ -978,6 +978,11 @@ launcher.onclick = () => openSheet(form.dataset.id ? 'Edit gift' : 'Add gift');
 $('#close-sheet').onclick = dismissSheet;
 sheet.oncancel = event => { event.preventDefault(); dismissSheet(); };
 $('#add-link').onclick = () => { commitLinks(); field('links').focus(); };
+function syncWishlistActions() {
+  (phone.matches ? $('#page-actions') : $('.wishlist-tools')).append($('#wishlist-actions'));
+}
+syncWishlistActions();
+phone.addEventListener('change', syncWishlistActions);
 phone.addEventListener('change', syncEditor);
 addEventListener('resize', positionSavedFlyout);
 phone.addEventListener('change', () => closeSavedLists({restoreFocus: $('#saved-sheet').open}));
