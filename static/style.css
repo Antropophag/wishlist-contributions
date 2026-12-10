@@ -1,3 +1,4 @@
+:root{--profile-shadow:0 4px 14px #0001}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:#fff;color:#202020;font:16px/1.6 Georgia,serif}
@@ -54,7 +55,7 @@ button.danger{color:#a22;margin-left:auto}
 .home-signin:hover{background:#f2f2f2}
 .account-link:hover{text-decoration:underline}
 .account-menu{position:fixed;bottom:12px;right:16px;z-index:6;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
-.account-options{display:flex;flex-direction:column;align-items:stretch;border:1px solid #ddd;border-radius:8px;background:#fff;padding:6px;box-shadow:0 4px 14px #0001}
+.account-options{display:flex;flex-direction:column;align-items:stretch;border:1px solid #ddd;border-radius:8px;background:#fff;padding:6px;box-shadow:var(--profile-shadow)}
 .account-options a,.account-options button{padding:7px 10px;font:12px/1.5 'Courier New',monospace;text-align:left;text-decoration:none;border:0;border-radius:4px}
 .account-options a:hover{background:#f2f2f2}
 .account-avatar{width:38px;height:38px;padding:0;border:1px solid #ddd;border-radius:50%;overflow:hidden;background:#f4f4f4}
@@ -232,7 +233,7 @@ body:has(#editor-sheet[open]){overflow:hidden}
 #editor-sheet .composer-links{flex-wrap:wrap}#editor-sheet #link-badges{max-width:100%;flex-basis:100%}
 #editor-sheet #add-link{display:block;width:44px;height:44px;padding:0;border-radius:4px;font:20px 'Courier New',monospace}
 #editor-sheet .composer-actions{flex-direction:row;flex-wrap:wrap}#editor-sheet .composer-actions button{flex:1;font-size:15px}
-@media(prefers-reduced-motion:no-preference){#editor-sheet[open]{animation:sheet-rise 160ms cubic-bezier(.2,.8,.2,1)}@keyframes sheet-rise{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}}
+@media(prefers-reduced-motion:no-preference){#editor-sheet[open],#saved-sheet[open]{animation:sheet-rise 160ms cubic-bezier(.2,.8,.2,1)}@keyframes sheet-rise{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}}
 #editor-sheet #photo-previews:empty{display:none}
 #editor-sheet #composer-error{width:100%}
 .reservation-switch[data-reserved]{background:#333;cursor:help}
@@ -264,3 +265,53 @@ body:has(#editor-sheet[open]){overflow:hidden}
 #composer #add-link{display:block;width:var(--link-height);padding:0;border-left:0;border-radius:0 4px 4px 0;font:20px/1 monospace}
 #composer .composer-links input[aria-invalid=true]{border-color:#b3261e}
 @media(max-width:600px){#composer .composer-links{--link-height:44px}#link-badges:not(:empty){margin:0 0 6px}}
+
+/* Private shortcuts sit beside the wordmark; the list overlays the page. */
+.wishlist-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:54px 0 12px;position:relative}
+.wishlist-header h1{margin:0;flex:none}
+.wishlist-tools{display:flex;align-items:center;gap:4px;font:13px/1.6 'Courier New',monospace}
+#wishlist-actions{position:relative}
+#save-wishlist{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px;border:0;border-radius:4px;cursor:pointer;white-space:nowrap}
+.wishlist-tools svg{width:20px;height:20px;flex:none}
+#save-wishlist[aria-pressed=true] svg{fill:currentColor}
+.saved-menu-entry{position:relative}
+#open-saved-wishlists{width:100%}
+.saved-panel{position:absolute;z-index:8;right:0;bottom:calc(100% + 6px);width:280px;max-width:calc(100vw - 32px);max-height:60dvh;overflow:auto;padding:12px 16px;background:white;border:1px solid #ddd;border-radius:6px;font:13px/1.6 'Courier New',monospace}
+#saved-list{list-style:none;padding:0;margin:0}
+#saved-list a{display:block;padding:10px 0;overflow-wrap:anywhere;min-height:44px}
+#saved-list span,#saved-status,#save-wishlist-status{color:#555}
+#save-wishlist-status{position:absolute;z-index:7;right:0;top:calc(100% + 8px);width:max-content;max-width:240px;padding:8px 12px;background:white;border:1px solid #ddd;border-radius:4px;pointer-events:none}
+#saved-status:empty,#save-wishlist-status:empty{display:none}
+@media(max-width:600px){.wishlist-header{margin-top:40px;gap:8px}}
+@media(max-width:720px){
+ .wishlist-tools{gap:0}
+ #save-wishlist{width:44px;padding:10px}
+}
+
+#saved-sheet{inset:auto 0 0;margin:0;width:100%;max-width:none;max-height:88dvh;padding:0 20px calc(18px + env(safe-area-inset-bottom));border:0;border-radius:18px 18px 0 0;color:inherit;overflow:hidden}
+#saved-sheet::backdrop{background:#0005}
+#saved-sheet header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #ddd;font:18px 'Courier New',monospace}
+#close-saved-sheet{display:grid;place-items:center;flex:none;width:48px;height:48px;padding:0;border:0;border-radius:50%;background:#f1f1f1}
+#close-saved-sheet svg{width:26px;height:26px}
+#saved-sheet .saved-panel{position:static;width:100%;max-width:none;max-height:calc(88dvh - 100px - env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;border:0;border-radius:0;padding:8px 0}
+body:has(#saved-sheet[open]){overflow:hidden}
+
+@media(min-width:601px){
+ .saved-panel{display:flex;flex-direction:column;right:calc(100% + 8px);bottom:0;max-height:var(--saved-max-height,364px);padding:6px;border-radius:8px;box-shadow:var(--profile-shadow);overflow:visible}
+ .saved-panel::after{content:'';position:absolute;left:100%;top:0;width:8px;height:100%}
+ #saved-list{min-height:0;max-height:calc(var(--saved-max-height,364px) - 12px);overflow-y:auto;overscroll-behavior:contain}
+ .account-options #saved-list a{min-height:44px;padding:12px 10px}
+ #saved-status{margin:8px 10px}
+}
+
+#save-wishlist{width:44px;height:44px;padding:10px}
+.bookmark-tooltip{position:absolute;z-index:9;right:0;top:calc(100% + 8px);width:max-content;max-width:230px;padding:6px 10px;background:#222;color:white;border-radius:4px;font:12px/1.5 'Courier New',monospace;visibility:hidden;pointer-events:none}
+#wishlist-actions:has(#save-wishlist:hover) .bookmark-tooltip,#wishlist-actions:has(#save-wishlist:focus-visible) .bookmark-tooltip{visibility:visible}
+#wishlist-actions:has(#save-wishlist-status:not(:empty)) .bookmark-tooltip{visibility:hidden}
+#page-actions{position:fixed;right:72px;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;z-index:5}
+#page-actions #open-editor{position:static}
+@media(max-width:600px){
+ #page-actions #save-wishlist{border-radius:50%;background:#222;color:white}
+ #page-actions #save-wishlist:hover{background:#444}
+ #page-actions .bookmark-tooltip,#page-actions #save-wishlist-status{top:auto;bottom:calc(100% + 8px)}
+}

@@ -18,6 +18,10 @@ async function signIn(page, username = newUser(), expectedSuccess = true) {
   }
   return username;
 }
+async function openSavedWishlists(page) {
+  if (!await page.locator('.account-options').isVisible()) await page.locator('.account-avatar').click();
+  await page.getByRole('button', {name: 'Saved wishlists', exact: true}).click();
+}
 async function addGift(page, title = 'Coffee grinder', withPhoto = false) {
   await page.getByRole('textbox', {name: 'Title', exact: true}).fill(title);
   await page.getByRole('textbox', {name: 'Description', exact: true}).fill('First line\nSecond line');
@@ -1035,6 +1039,290 @@ test('mobile edit opens at the header without moving focus into the keyboard', a
   await close.click(); await expect(page.locator('#editor-sheet')).toBeHidden();
 });
 
+test('saved friend wishlists persist across sessions and can be removed', async ({page, browser}) => {
+  const friend = await signIn(page);
+  await page.context().clearCookies();
+  const viewer = await signIn(page);
+  await page.goto('/' + friend);
+  const save = page.getByRole('button', {name: 'Save wishlist', exact: true});
+  await expect(save).toBeVisible();
+  await page.route('**/api/saved-wishlists/' + friend, route => route.fulfill({status: 503, body: '{}'}));
+  await save.click();
+  await expect(page.locator('#save-wishlist-status')).toContainText('Could not update');
+  await expect(save).toBeEnabled();
+  await page.unroute('**/api/saved-wishlists/' + friend);
+  await save.click();
+  await expect(page.getByRole('button', {name: 'Remove from saved'})).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/' + viewer);
+  await expect(page.locator('#wishlist-actions')).toBeHidden();
+  await openSavedWishlists(page);
+  await page.locator('#saved-list').getByRole('link', {name: friend, exact: true}).click();
+  await expect(page.getByRole('button', {name: 'Remove from saved'})).toBeVisible();
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  await signIn(other, viewer);
+  await other.goto('/' + viewer);
+  await openSavedWishlists(other);
+  await expect(other.locator('#saved-list').getByRole('link', {name: friend, exact: true})).toBeVisible();
+  await context.close();
+  await page.getByRole('button', {name: 'Remove from saved'}).click();
+  await expect(save).toHaveAttribute('aria-pressed', 'false');
+  await openSavedWishlists(page);
+  await expect(page.locator('#saved-status')).toContainText('No saved wishlists yet');
+  await page.context().clearCookies();
+  await page.reload();
+  await expect(page.locator('#saved-wishlists')).toBeHidden();
+  await expect(save).toBeHidden();
+});
+
+test('saved wishlists load failure can be retried without hiding public gifts', async ({page}) => {
+  await signIn(page);
+  await page.route('**/api/saved-wishlists', route => route.fulfill({status: 503, body: '{}'}));
+  await page.reload();
+  await openSavedWishlists(page);
+  await expect(page.locator('#saved-status')).toContainText('Could not load');
+  await expect(page.locator('#empty')).toContainText('The list is empty');
+  await page.unroute('**/api/saved-wishlists');
+  await page.locator('#retry-saved').click();
+  await expect(page.locator('#saved-status')).toContainText('No saved wishlists yet');
+});
+
+test('late wishlist and saved-list JSON cannot overwrite newer loads or a 404', async ({page}) => {
+  const user = await signIn(page);
+  await page.goto('/' + user);
+  await expect(page.locator('.account-avatar')).toBeVisible();
+  // Delay JSON consumption, not just response headers: guards must run after json().
+  await page.addInitScript(() => {
+    const originalFetch = window.fetch;
+    window.fetch = async (...args) => {
+      const response = await originalFetch(...args);
+      if (String(args[0]) === window.holdJsonPath) {
+        window.holdJsonPath = null;
+        const originalJson = response.json.bind(response);
+        response.json = async () => {
+          const data = await originalJson();
+          await new Promise(resolve => { window.releaseJson = resolve; window.jsonHeld = true; });
+          window.jsonHeld = false;
+          return data;
+        };
+      }
+      return response;
+    };
+  });
+  await page.reload();
+  await expect(page.locator('.account-avatar')).toBeVisible();
+  const wishlistPath = '/api/wishlists/' + user;
+  let wishlist = {owner: {username: 'old-friend', name: 'Old friend'}, mine: false, can_save: true, saved: false, items: []};
+  let missing = false;
+  await page.route('**' + wishlistPath, route => route.fulfill({status: missing ? 404 : 200, json: wishlist}));
+  async function hold(path, trigger) {
+    await page.evaluate(({path, trigger}) => {
+      window.holdJsonPath = path;
+      window.pendingLoad = document.querySelector(trigger).onclick();
+    }, {path, trigger});
+    await expect.poll(() => page.evaluate(() => window.jsonHeld)).toBe(true);
+  }
+  async function release() {
+    await page.evaluate(async () => { window.releaseJson(); await window.pendingLoad; });
+  }
+  await hold(wishlistPath, '#retry');
+  wishlist = {...wishlist, owner: {username: 'new-friend', name: 'New friend'}, saved: true};
+  await page.evaluate(() => document.querySelector('#retry').onclick());
+  await release();
+  await expect(page.locator('#owner-name')).toHaveText('New friend');
+  await expect(page.getByRole('button', {name: 'Remove from saved'})).toBeVisible();
+  let deletedOwner;
+  await page.route('**/api/saved-wishlists/new-friend', route => {
+    deletedOwner = route.request().url().split('/').pop();
+    return route.fulfill({json: {saved: false}});
+  });
+  await page.getByRole('button', {name: 'Remove from saved'}).click();
+  await expect.poll(() => deletedOwner).toBe('new-friend');
+  await expect(page.getByRole('button', {name: 'Save wishlist', exact: true})).toBeEnabled();
+
+  await hold(wishlistPath, '#retry');
+  missing = true;
+  await page.evaluate(() => document.querySelector('#retry').onclick());
+  await release();
+  await expect(page.locator('#wishlist-actions')).toBeHidden();
+  await expect(page.locator('#empty')).toHaveText('This wishlist does not exist yet.');
+
+  let bookmarks = [{username: 'old-friend', name: 'Old friend'}];
+  await page.route('**/api/saved-wishlists', route => route.fulfill({json: {wishlists: bookmarks}}));
+  await hold('/api/saved-wishlists', '#retry-saved');
+  bookmarks = [{username: 'new-friend', name: 'New friend'}];
+  await page.evaluate(() => document.querySelector('#retry-saved').onclick());
+  await release();
+  await openSavedWishlists(page);
+  await expect(page.locator('#saved-list a')).toHaveCount(1);
+  await expect(page.locator('#saved-list a')).toHaveAttribute('href', '/new-friend');
+});
+
+test('a previous wishlist load cannot clear a newer save notice', async ({page}) => {
+  const friend = await signIn(page);
+  await page.context().clearCookies();
+  await signIn(page);
+  await page.goto('/' + friend);
+  await expect(page.getByRole('button', {name: 'Save wishlist', exact: true})).toBeVisible();
+  await page.clock.install();
+  await page.getByRole('button', {name: 'Save wishlist', exact: true}).click();
+  await expect(page.locator('#save-wishlist-status')).toHaveText('Wishlist saved.');
+  await page.clock.runFor(2000);
+  await page.evaluate(() => document.querySelector('#retry').onclick());
+  await page.getByRole('button', {name: 'Remove from saved'}).click();
+  await expect(page.locator('#save-wishlist-status')).toHaveText('Removed from saved.');
+  await page.clock.runFor(1000);
+  await expect(page.locator('#save-wishlist-status')).toHaveText('Removed from saved.');
+  await page.clock.runFor(2000);
+  await expect(page.locator('#save-wishlist-status')).toHaveText('');
+});
+
+
+test('saved wishlists follow My wishlist in profile visual and keyboard order', async ({page, browserName}) => {
+  await signIn(page);
+  await page.reload();
+  const avatar = page.locator('.account-avatar');
+  await avatar.focus(); await page.keyboard.press('Enter');
+  await expect(page.getByRole('link', {name: 'My wishlist', exact: true})).toBeFocused();
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  const saved = page.getByRole('button', {name: 'Saved wishlists', exact: true});
+  await expect(saved).toBeFocused();
+  const ownBox = await page.getByRole('link', {name: 'My wishlist', exact: true}).boundingBox();
+  const savedBox = await saved.boundingBox();
+  expect(savedBox.y).toBeGreaterThan(ownBox.y);
+  await expect(page.locator('.wishlist-header #open-saved-wishlists')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#saved-status')).toContainText('No saved wishlists yet');
+});
+
+
+test('mobile saved lists use a scrolling sheet and restore profile focus', async ({page}) => {
+  test.skip(page.viewportSize().width > 600, 'Mobile sheet behavior');
+  await signIn(page);
+  let count = 2;
+  await page.route('**/api/saved-wishlists', route => route.fulfill({json: {wishlists: Array.from({length: count}, (_, i) => ({username: 'friend-' + i, name: 'Friend ' + i}))}}));
+  for (count of [2, 20]) {
+    await page.reload();
+    await openSavedWishlists(page);
+    await expect(page.locator('.account-options')).toBeHidden();
+    const sheet = page.getByRole('dialog', {name: 'Saved wishlists', exact: true});
+    await expect(sheet).toBeVisible();
+    await expect(page.locator('#saved-list a')).toHaveCount(count);
+    const panel = page.locator('#saved-wishlists');
+    const scrolls = await panel.evaluate(node => node.scrollHeight > node.clientHeight);
+    expect(scrolls).toBe(count === 20);
+    await sheet.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)));
+    const before = await page.locator('#close-saved-sheet').boundingBox();
+    await panel.evaluate(node => { node.scrollTop = node.scrollHeight; });
+    const after = await page.locator('#close-saved-sheet').boundingBox();
+    expect(after.y).toBe(before.y);
+    await page.getByRole('button', {name: 'Close saved wishlists', exact: true}).click();
+    await expect(sheet).toBeHidden();
+    await expect(page.locator('.account-avatar')).toBeFocused();
+  }
+  await openSavedWishlists(page); await page.keyboard.press('Escape');
+  await expect(page.locator('#saved-sheet')).toBeHidden();
+  await expect(page.locator('.account-avatar')).toBeFocused();
+  await openSavedWishlists(page); await page.mouse.click(5, 5);
+  await expect(page.locator('#saved-sheet')).toBeHidden();
+  await expect(page.locator('.account-avatar')).toBeFocused();
+});
+
+
+test('desktop saved lists use a hover and keyboard flyout with bounded scrolling', async ({page}) => {
+  test.skip(page.viewportSize().width <= 600, 'Desktop flyout behavior');
+  await signIn(page);
+  let count = 2;
+  await page.route('**/api/saved-wishlists', route => route.fulfill({json: {wishlists: Array.from({length: count}, (_, i) => ({username: 'friend-' + i, name: 'Friend ' + i}))}}));
+  for (count of [2, 20]) {
+    await page.reload();
+    await page.locator('.account-avatar').click();
+    const trigger = page.getByRole('button', {name: 'Saved wishlists', exact: true});
+    await trigger.hover();
+    await expect(page.locator('#saved-wishlists')).toBeVisible();
+    await expect(page.locator('#saved-list a')).toHaveCount(count);
+    const firstLink = await page.locator('#saved-list a').first().boundingBox();
+    await page.mouse.move(firstLink.x + firstLink.width / 2, firstLink.y + firstLink.height / 2, {steps: 12});
+    await expect(page.locator('#saved-wishlists')).toBeVisible();
+    const metrics = await page.evaluate(() => {
+      const panel = document.querySelector('#saved-wishlists'), list = document.querySelector('#saved-list');
+      return {height: panel.getBoundingClientRect().height, scrolls: list.scrollHeight > list.clientHeight, shadow: getComputedStyle(panel).boxShadow, menuShadow: getComputedStyle(document.querySelector('.account-options')).boxShadow};
+    });
+    expect(metrics.scrolls).toBe(count === 20);
+    expect(metrics.height).toBeLessThanOrEqual(count === 2 ? 110 : 366);
+    expect(metrics.shadow).toBe(metrics.menuShadow);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.account-avatar')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.locator('#saved-list a').first()).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(trigger).toBeFocused();
+    await expect(page.locator('#saved-wishlists')).toBeHidden();
+  }
+  await page.setViewportSize({width: 800, height: 300});
+  await page.getByRole('button', {name: 'Saved wishlists', exact: true}).hover();
+  const panelBox = await page.locator('#saved-wishlists').boundingBox();
+  expect(panelBox.y).toBeGreaterThanOrEqual(10);
+  expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(300);
+});
+
+
+test('current wishlist bookmark is an icon-only contextual action with a tooltip', async ({page}) => {
+  const friend = await signIn(page);
+  await page.context().clearCookies();
+  const user = await signIn(page);
+  await page.goto('/' + friend);
+  const button = page.locator('#save-wishlist');
+  await expect(button).toHaveAttribute('aria-label', 'Save wishlist');
+  await expect(button).toBeVisible();
+  expect((await button.textContent()).trim()).toBe('');
+  await expect(page.locator('#open-editor')).toBeHidden();
+  await button.focus();
+  await expect(page.getByRole('tooltip', {name: 'Save wishlist', exact: true})).toBeVisible();
+  if (page.viewportSize().width > 600) {
+    await button.blur(); await button.hover();
+    await expect(page.getByRole('tooltip', {name: 'Save wishlist', exact: true})).toBeVisible();
+    const action = await button.boundingBox(), title = await page.locator('h1').boundingBox(), list = await page.locator('#items').boundingBox();
+    expect(Math.abs(action.y + action.height / 2 - title.y - title.height / 2)).toBeLessThan(2);
+    expect(Math.abs(action.x + action.width - list.x - list.width)).toBeLessThan(2);
+  } else {
+    const action = await button.boundingBox(), avatar = await page.locator('.account-avatar').boundingBox();
+    expect(action.y).toBeGreaterThan(page.viewportSize().height - 80);
+    expect(action.x + action.width).toBeLessThan(avatar.x);
+    expect(await button.evaluate(node => getComputedStyle(node).borderRadius)).toBe('50%');
+  }
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await expect(button).toHaveAttribute('aria-label', 'Remove from saved');
+  await expect(page.locator('#save-wishlist-tooltip')).toHaveText('Remove from saved');
+  await page.goto('/' + user);
+  await expect(page.locator('#wishlist-actions')).toBeHidden();
+  if (page.viewportSize().width <= 600) await expect(page.locator('#open-editor')).toBeVisible();
+});
+
+test('confirmed bookmark deletion survives a failed refresh without removing other links', async ({page}) => {
+  const first = await signIn(page);
+  await page.context().clearCookies();
+  const second = await signIn(page);
+  await page.context().clearCookies();
+  await signIn(page);
+  for (const friend of [first, second]) expect((await page.request.put('/api/saved-wishlists/' + friend)).ok()).toBe(true);
+  await page.goto('/' + first);
+  await openSavedWishlists(page);
+  await expect(page.locator('#saved-list a')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await page.route('**/api/saved-wishlists', route => route.fulfill({status: 503, json: {detail: 'Unavailable'}}));
+  await page.getByRole('button', {name: 'Remove from saved', exact: true}).click();
+  await expect(page.locator('#save-wishlist-status')).toHaveText('Removed from saved.');
+  await openSavedWishlists(page);
+  await expect(page.locator('#retry-saved')).toBeVisible();
+  await expect(page.locator('#saved-list a')).toHaveCount(1);
+  await expect(page.locator('#saved-list a')).toHaveAttribute('href', '/' + second);
+});
+
 test('wishlist open and reservation refresh propagate separate interaction traces', async ({page}) => {
   const owner = await signIn(page); await addGift(page, 'Trace fixture');
   await page.context().clearCookies();
@@ -1056,4 +1344,44 @@ test('wishlist open and reservation refresh propagate separate interaction trace
   expect(navigation?.parent_id).toBe(documentSpan);
   expect(open.trace_id).toBe(documentTrace);
   for (const name of ['browser.wishlist.json','browser.render']) expect(spans.some(s => s.name === name && s.parent_id === open.span_id)).toBe(true);
+});
+
+test('saved sheet reuses the editor entrance on every open and respects reduced motion', async ({page}) => {
+  await signIn(page);
+  await page.reload();
+  if (page.viewportSize().width > 600) {
+    await openSavedWishlists(page);
+    expect(await page.locator('#saved-wishlists').evaluate(node => getComputedStyle(node).animationName)).toBe('none');
+    return;
+  }
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    await page.emulateMedia({reducedMotion});
+    await page.locator('#open-editor').click();
+    const editorMotion = await page.locator('#editor-sheet').evaluate(node => {
+      const style = getComputedStyle(node);
+      return {name: style.animationName, duration: style.animationDuration, easing: style.animationTimingFunction};
+    });
+    await page.getByRole('button', {name: 'Close gift editor', exact: true}).click();
+    await page.evaluate(() => {
+      window.savedEntranceCount = 0;
+      document.querySelector('#saved-sheet').onanimationstart = () => { window.savedEntranceCount++; };
+    });
+    for (let opening = 1; opening <= 2; opening++) {
+      await openSavedWishlists(page);
+      const savedMotion = await page.locator('#saved-sheet').evaluate(node => {
+        const style = getComputedStyle(node);
+        return {name: style.animationName, duration: style.animationDuration, easing: style.animationTimingFunction};
+      });
+      expect(savedMotion).toEqual(editorMotion);
+      if (reducedMotion === 'no-preference') {
+        expect(savedMotion.name).toBe('sheet-rise');
+        await expect.poll(() => page.evaluate(() => window.savedEntranceCount)).toBe(opening);
+      } else {
+        expect(savedMotion.name).toBe('none');
+        expect(await page.evaluate(() => window.savedEntranceCount)).toBe(0);
+      }
+      await page.getByRole('button', {name: 'Close saved wishlists', exact: true}).click();
+      await expect(page.locator('.account-avatar')).toBeFocused();
+    }
+  }
 });

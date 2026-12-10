@@ -164,4 +164,33 @@ trace не обязательно сохранится; queue/sampling могу�
 Исторические traces могут уйти по retention. Репозиторные обезличенные evidence
 нужны именно поэтому; не обещать вечную доступность trace по ID.
 
+### Saved-wishlist verification
+
+`tests/test_saved_wishlists.py` covers privacy, CSRF, Unicode lookup, idempotency,
+concurrent saves, renames, cascade deletion, and repeated SQLite migration.
+`tests/test_saved_postgres.py` runs optionally with `WISHLIST_TEST_POSTGRES_URL`
+against an isolated test PostgreSQL server. It creates and removes uniquely
+named schemas and checks old/new SQLite import, repeated startup migration,
+and save/list/delete APIs. Never run this against production.
+Two scenarios passed locally on temporary PostgreSQL 18 on 2026-12-10.
+Playwright covers persistence across OIDC sessions, removal, guest restrictions,
+read/write failures and Retry in all four profiles.
+The original full local verification passed: 82 pytest checks (including two
+PostgreSQL scenarios), 178 Playwright checks with two expected skips, qg validate,
+Python/JavaScript syntax, optimizer contracts, and Python/npm dependency audits.
+Desktop 1280px and mobile 320px were inspected with synthetic accounts.
+These are local results, not evidence of a production rollout.
+
+PR #2 review: `late wishlist and saved-list JSON` delays response.json(), starts
+a newer load and verifies owner/action URL, hidden controls after a 404, and the
+bookmark list. All four profiles pass. Removing either post-JSON version guard
+individually produces the expected old/new owner failure; production guards
+were not changed.
+
+PR #2 follow-up: injected SQLite commit failures reproduced false HTTP 200 on
+both bookmark mutations. Explicit pre-response commits fix this; both regression
+cases pass.
+PostgreSQL integration also imports a source table with reversed owner_id/user_id
+column order, validating the existing named COPY/SELECT mapping.
+
 See [slow wishlist and reservation diagnosis](../OBSERVABILITY.md#slow-wishlist-or-reservation) for the browser trace boundaries and Tempo queries.

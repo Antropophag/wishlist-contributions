@@ -97,3 +97,37 @@ mobile Chromium/WebKit. Snapshot1e5e35b:40scenarios ×4 =160checks.
 На телефоне при открытии Add/Edit фокус остаётся в шапке sheet, клавиатура появляется только при выборе поля. Короткий вход панели отключается при reduced motion.
 
 Dynamic Island: только активное сохранение показывает spinner. Для текстовых уведомлений `showNotice(message, {duration, source})`: без duration закрывается вручную, ошибка ссылки исчезает через 3,5 с.
+
+Saved wishlists (issue #1): browsing bookmarks is the second signed-in profile
+menu entry, immediately after My wishlist in visual and keyboard order. Names
+use textContent and links encode usernames. Loading, empty, error, and Retry
+states stay within the list; public viewing does not depend on bookmark loading.
+
+On desktop, hover, focus, click, or an arrow key opens a flyout beside the profile
+menu. A cancellable pointer-leave delay permits diagonal movement into the list.
+ArrowRight returns focus to the entry; Escape closes the profile menu. Short
+lists use natural height. Long lists scroll at about eight 44px rows, capped by
+available viewport space. Both surfaces share a shadow token.
+
+On mobile, Saved wishlists closes the profile menu and opens a native bottom
+sheet. The list scrolls internally while its close button remains reachable.
+Close, Escape, and backdrop dismissal return focus to the profile control.
+Both two-entry and twenty-entry lists are covered in mobile browser tests.
+
+The current-wishlist action is separate and icon-only at all widths, with an
+accessible name, pressed state, and hover/keyboard-focus tooltip. On desktop it
+is centered with the wordmark and aligned to the gift-list edge. On mobile it is
+a round control in the shared bottom action area beside Add when both are
+present. Add remains owner-only; friends' pages never expose the editor action.
+
+Failed writes preserve the previous toggle state. After a successful DELETE,
+the matching link is removed locally before refreshing, preserving other links
+even if the follow-up GET fails. A two-bookmark regression verifies this case.
+The shared notice timer is cleared when loading or rebinding a wishlist, so an
+earlier load cannot erase the next success message. A Playwright clock test
+verifies the full three-second lifetime. Stale JSON guards protect list loads.
+The mobile saved-list sheet shares the editor's `sheet-rise` entrance (160ms,
+cubic-bezier(.2,.8,.2,1)) on every open, including reopening from the profile.
+The shared rule applies only with no reduced-motion preference. The desktop
+flyout has no entrance animation. Motion tests cover repeated opens and reduced
+motion; scrolling geometry is measured after the entrance finishes.

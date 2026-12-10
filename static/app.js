@@ -263,7 +263,106 @@ function card(item, index = 0) {
   node.append(figure, content, control);
   return node;
 }
+let savedLoadVersion = 0;
+async function loadSavedWishlists() {
+  const version = ++savedLoadVersion;
+  $('#saved-status').textContent = 'Loading saved wishlists…';
+  $('#retry-saved').hidden = true;
+  try {
+    const response = await fetch('/api/saved-wishlists');
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    if (version !== savedLoadVersion) return;
+    $('#saved-list').replaceChildren(...data.wishlists.map(owner => {
+      const row = el('li'), link = el('a', owner.name || owner.username);
+      link.href = '/' + encodeURIComponent(owner.username);
+      if (owner.name && owner.name !== owner.username) link.append(el('span', ' / ' + owner.username));
+      row.append(link); return row;
+    }));
+    $('#saved-status').textContent = data.wishlists.length ? '' : 'No saved wishlists yet. Open a friend’s wishlist and choose Save wishlist.';
+  } catch {
+    if (version !== savedLoadVersion) return;
+    $('#saved-status').textContent = 'Could not load saved wishlists. Please try again.';
+    $('#retry-saved').hidden = false;
+  }
+}
+$('#retry-saved').onclick = loadSavedWishlists;
+let savedHoverTimer;
+function positionSavedFlyout() {
+  const entry = $('.saved-menu-entry');
+  if (!entry || phone.matches) return;
+  const box = entry.getBoundingClientRect();
+  $('#saved-wishlists').style.setProperty('--saved-max-height', Math.max(44, Math.min(8 * 44 + 12, box.bottom - 12)) + 'px');
+}
+function showSavedFlyout() {
+  clearTimeout(savedHoverTimer);
+  if (phone.matches) return;
+  positionSavedFlyout();
+  $('#saved-wishlists').hidden = false;
+  $('#open-saved-wishlists').setAttribute('aria-expanded', 'true');
+}
+function closeSavedLists({restoreFocus = false} = {}) {
+  clearTimeout(savedHoverTimer);
+  const sheet = $('#saved-sheet');
+  if (sheet.open) sheet.close();
+  $('.saved-menu-entry')?.append($('#saved-wishlists'));
+  $('#saved-wishlists').hidden = true;
+  $('#open-saved-wishlists')?.setAttribute('aria-expanded', 'false');
+  if (restoreFocus) $('.account-avatar')?.focus();
+}
+$('#close-saved-sheet').onclick = () => closeSavedLists({restoreFocus: true});
+$('#saved-sheet').oncancel = event => { event.preventDefault(); closeSavedLists({restoreFocus: true}); };
+$('#saved-sheet').onclick = event => {
+  if (event.target !== event.currentTarget) return;
+  const box = event.currentTarget.getBoundingClientRect();
+  if (event.clientY < box.top || event.clientX < box.left || event.clientX > box.right || event.clientY > box.bottom) closeSavedLists({restoreFocus: true});
+};
+let savedNoticeTimer;
+function clearSavedNotice() {
+  clearTimeout(savedNoticeTimer);
+  savedNoticeTimer = undefined;
+  $('#save-wishlist-status').textContent = '';
+}
+function setWishlistSaving(data) {
+  clearSavedNotice();
+  const button = $('#save-wishlist');
+  $('#wishlist-actions').hidden = !data.can_save;
+  button.disabled = false;
+  const update = () => {
+    const label = data.saved ? 'Remove from saved' : 'Save wishlist';
+    $('#save-wishlist-tooltip').textContent = label;
+    button.setAttribute('aria-label', label);
+    button.setAttribute('aria-pressed', String(data.saved));
+  };
+  update();
+  button.onclick = async () => {
+    clearSavedNotice();
+    button.disabled = true;
+    $('#save-wishlist-status').textContent = data.saved ? 'Removing…' : 'Saving…';
+    try {
+      const response = await fetch('/api/saved-wishlists/' + encodeURIComponent(data.owner.username), {method: data.saved ? 'DELETE' : 'PUT'});
+      if (!response.ok) throw new Error();
+      data.saved = (await response.json()).saved;
+      if (!data.saved) {
+        const removedHref = '/' + encodeURIComponent(data.owner.username);
+        for (const link of document.querySelectorAll('#saved-list a')) {
+          if (link.getAttribute('href') === removedHref) link.closest('li').remove();
+        }
+      }
+      update();
+      $('#save-wishlist-status').textContent = data.saved ? 'Wishlist saved.' : 'Removed from saved.';
+      savedNoticeTimer = setTimeout(clearSavedNotice, 3000);
+      void loadSavedWishlists();
+    } catch { $('#save-wishlist-status').textContent = 'Could not update saved wishlists. Please try again.'; }
+    finally { button.disabled = false; }
+  };
+}
 function setAccount(user) {
+  closeSavedLists();
+  document.body.append($('#saved-wishlists'));
+  if (user) void loadSavedWishlists();
+  else { ++savedLoadVersion; $('#saved-list').replaceChildren(); }
+
   const homeSignIn = $('#home-signin');
   if (!user) {
     if (!username) {
@@ -279,6 +378,43 @@ function setAccount(user) {
   const menu = el('div', null, 'account-menu');
   const options = el('div', null, 'account-options'); options.hidden = true;
   const ownList = el('a', 'My wishlist'); ownList.href = '/' + encodeURIComponent(user.username);
+  const savedEntry = el('div', null, 'saved-menu-entry');
+  const savedButton = el('button', 'Saved wishlists'); savedButton.type = 'button';
+  savedButton.id = 'open-saved-wishlists';
+  savedButton.setAttribute('aria-expanded', 'false');
+  savedButton.setAttribute('aria-controls', 'saved-wishlists');
+  savedButton.onclick = event => {
+    const panel = $('#saved-wishlists');
+    if (phone.matches) {
+      options.hidden = true; avatar.setAttribute('aria-expanded', 'false');
+      $('#saved-sheet').append(panel); panel.hidden = false;
+      $('#saved-sheet').showModal(); $('#close-saved-sheet').focus();
+    } else {
+      showSavedFlyout();
+      if (event.detail === 0) panel.querySelector('a, button:not([hidden])')?.focus();
+    }
+    savedButton.setAttribute('aria-expanded', String(!panel.hidden));
+  };
+  savedEntry.append(savedButton, $('#saved-wishlists'));
+  savedEntry.onpointerenter = event => { if (event.pointerType === 'mouse') showSavedFlyout(); };
+  savedEntry.onpointerleave = event => {
+    if (!phone.matches && event.pointerType === 'mouse' && !$('#saved-wishlists').contains(document.activeElement) && !savedButton.matches(':focus-visible')) savedHoverTimer = setTimeout(closeSavedLists, 200);
+  };
+  savedButton.onfocus = showSavedFlyout;
+  savedEntry.onfocusout = event => {
+    if (!phone.matches && !savedEntry.contains(event.relatedTarget)) closeSavedLists();
+  };
+  savedButton.onkeydown = event => {
+    if (!phone.matches && ['ArrowLeft', 'ArrowRight', 'ArrowDown'].includes(event.key)) {
+      event.preventDefault(); showSavedFlyout();
+      $('#saved-wishlists').querySelector('a, button:not([hidden])')?.focus();
+    }
+  };
+  savedEntry.querySelector('#saved-wishlists').onkeydown = event => {
+    if (!phone.matches && event.key === 'ArrowRight') {
+      event.preventDefault(); savedButton.focus(); closeSavedLists();
+    }
+  };
   const logout = el('button', 'Log out', 'account-logout'); logout.type = 'button';
   logout.onclick = async () => {
     logout.disabled = true;
@@ -296,10 +432,11 @@ function setAccount(user) {
     avatar.append(image);
   } else avatar.textContent = user.username.slice(0, 1).toUpperCase();
   avatar.onclick = event => {
+    closeSavedLists();
     options.hidden = !options.hidden; avatar.setAttribute('aria-expanded', String(!options.hidden));
     if (!options.hidden && event.detail === 0) ownList.focus();
   };
-  options.append(ownList, logout); menu.append(avatar, options); $('#account-slot').replaceChildren(menu);
+  options.append(ownList, savedEntry, logout); menu.append(avatar, options); $('#account-slot').replaceChildren(menu);
 }
 function showNotice(message, {duration = 0, source = ''} = {}) {
   const island = $('#save-progress');
@@ -325,6 +462,8 @@ function dismissIsland() {
 }
 async function load(parent = null) {
   hideOwnerTip();
+  clearSavedNotice();
+  $('#wishlist-actions').hidden = true;
   const version = ++loadVersion;
   $('#empty').hidden = true; $('#retry').hidden = true;
   // Public lists must remain readable even if the separate account request fails.
@@ -355,6 +494,7 @@ async function load(parent = null) {
     if (version !== loadVersion) return;
     const render = beginSpan('browser.render', list.context);
     try {
+      setWishlistSaving(data);
       document.title = data.owner.username + ' / Wishlist';
       $('#owner-name').textContent = data.owner.name || data.owner.username;
       form.hidden = !data.mine; syncEditor();
@@ -458,6 +598,7 @@ $('#reserve-form').onsubmit = async event => {
   await saveReservation(current.item, current.toggle, $('#name').value.trim());
 };
 addEventListener('keydown', event => {
+  if (event.key === 'Escape' && $('#saved-sheet').open) return;
   if (event.key === 'Escape') {
     hideOwnerTip(); pendingZoom++;
     for (const figure of document.querySelectorAll('.drawing[data-zoom-loading]')) delete figure.dataset.zoomLoading;
@@ -468,15 +609,17 @@ addEventListener('keydown', event => {
     if (options?.contains(document.activeElement)) $('.account-avatar').focus();
     if (options) options.hidden = true;
     $('.account-avatar')?.setAttribute('aria-expanded', 'false');
+    closeSavedLists();
   }
 });
 document.addEventListener('pointerdown', event => {
   if (tipAnchor && !tipAnchor.parentElement?.contains(event.target)) hideOwnerTip();
   if (zoomOpening && event.target.matches('.medium-zoom-overlay,.medium-zoom-image--opened')) closeZoomWhenReady = true;
   if (!$('#reserve').hidden && !$('#reserve').contains(event.target) && !current?.toggle.contains(event.target)) closeReservation();
-  if (!$('.account-menu')?.contains(event.target)) {
+  if (!$('.account-menu')?.contains(event.target) && !$('#saved-sheet').contains(event.target)) {
     const options = $('.account-options'); if (options) options.hidden = true;
     $('.account-avatar')?.setAttribute('aria-expanded', 'false');
+    closeSavedLists();
   }
 });
 function clearPreview() {
@@ -844,5 +987,12 @@ launcher.onclick = () => openSheet(form.dataset.id ? 'Edit gift' : 'Add gift');
 $('#close-sheet').onclick = dismissSheet;
 sheet.oncancel = event => { event.preventDefault(); dismissSheet(); };
 $('#add-link').onclick = () => { commitLinks(); field('links').focus(); };
+function syncWishlistActions() {
+  (phone.matches ? $('#page-actions') : $('.wishlist-tools')).append($('#wishlist-actions'));
+}
+syncWishlistActions();
+phone.addEventListener('change', syncWishlistActions);
 phone.addEventListener('change', syncEditor);
+addEventListener('resize', positionSavedFlyout);
+phone.addEventListener('change', () => closeSavedLists({restoreFocus: $('#saved-sheet').open}));
 load(pageSpan.context);
