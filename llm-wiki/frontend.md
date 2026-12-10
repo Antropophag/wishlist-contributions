@@ -117,3 +117,7 @@ menu entry, immediately after My wishlist in DOM and visual order. Browsing
 bookmarks no longer uses a header control; the contextual save action remains
 separate. Keyboard ordering is covered, including WebKit's full keyboard-access
 Alt+Tab convention.
+On mobile, Saved wishlists closes the profile menu and opens a native bottom
+sheet. The list scrolls internally while its close button remains reachable.
+Close, Escape, and backdrop dismissal return focus to the profile control.
+Both two-entry and twenty-entry lists are covered in mobile browser tests.

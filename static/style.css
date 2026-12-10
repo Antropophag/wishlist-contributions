@@ -287,3 +287,11 @@ body:has(#editor-sheet[open]){overflow:hidden}
  .wishlist-tools .tool-label{display:none}
  #save-wishlist{width:44px;padding:10px}
 }
+
+#saved-sheet{inset:auto 0 0;margin:0;width:100%;max-width:none;max-height:88dvh;padding:0 20px calc(18px + env(safe-area-inset-bottom));border:0;border-radius:18px 18px 0 0;color:inherit;overflow:hidden}
+#saved-sheet::backdrop{background:#0005}
+#saved-sheet header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #ddd;font:18px 'Courier New',monospace}
+#close-saved-sheet{display:grid;place-items:center;flex:none;width:48px;height:48px;padding:0;border:0;border-radius:50%;background:#f1f1f1}
+#close-saved-sheet svg{width:26px;height:26px}
+#saved-sheet .saved-panel{position:static;width:100%;max-width:none;max-height:calc(88dvh - 100px - env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;border:0;border-radius:0;padding:8px 0}
+body:has(#saved-sheet[open]){overflow:hidden}

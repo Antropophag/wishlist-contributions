@@ -287,10 +287,21 @@ async function loadSavedWishlists() {
   }
 }
 $('#retry-saved').onclick = loadSavedWishlists;
-function closeSavedLists() {
+function closeSavedLists({restoreFocus = false} = {}) {
+  const sheet = $('#saved-sheet');
+  if (sheet.open) sheet.close();
+  $('.saved-menu-entry')?.append($('#saved-wishlists'));
   $('#saved-wishlists').hidden = true;
   $('#open-saved-wishlists')?.setAttribute('aria-expanded', 'false');
+  if (restoreFocus) $('.account-avatar')?.focus();
 }
+$('#close-saved-sheet').onclick = () => closeSavedLists({restoreFocus: true});
+$('#saved-sheet').oncancel = event => { event.preventDefault(); closeSavedLists({restoreFocus: true}); };
+$('#saved-sheet').onclick = event => {
+  if (event.target !== event.currentTarget) return;
+  const box = event.currentTarget.getBoundingClientRect();
+  if (event.clientY < box.top || event.clientX < box.left || event.clientX > box.right || event.clientY > box.bottom) closeSavedLists({restoreFocus: true});
+};
 let savedNoticeTimer;
 function clearSavedNotice() {
   clearTimeout(savedNoticeTimer);
@@ -352,7 +363,12 @@ function setAccount(user) {
   savedButton.setAttribute('aria-expanded', 'false');
   savedButton.setAttribute('aria-controls', 'saved-wishlists');
   savedButton.onclick = () => {
-    const panel = $('#saved-wishlists'); panel.hidden = !panel.hidden;
+    const panel = $('#saved-wishlists');
+    if (phone.matches) {
+      options.hidden = true; avatar.setAttribute('aria-expanded', 'false');
+      $('#saved-sheet').append(panel); panel.hidden = false;
+      $('#saved-sheet').showModal(); $('#close-saved-sheet').focus();
+    } else panel.hidden = !panel.hidden;
     savedButton.setAttribute('aria-expanded', String(!panel.hidden));
   };
   savedEntry.append(savedButton, $('#saved-wishlists'));
@@ -536,6 +552,7 @@ $('#reserve-form').onsubmit = async event => {
   await saveReservation(current.item, current.toggle, $('#name').value.trim());
 };
 addEventListener('keydown', event => {
+  if (event.key === 'Escape' && $('#saved-sheet').open) return;
   if (event.key === 'Escape') {
     hideOwnerTip(); pendingZoom++;
     for (const figure of document.querySelectorAll('.drawing[data-zoom-loading]')) delete figure.dataset.zoomLoading;
@@ -553,7 +570,7 @@ document.addEventListener('pointerdown', event => {
   if (tipAnchor && !tipAnchor.parentElement?.contains(event.target)) hideOwnerTip();
   if (zoomOpening && event.target.matches('.medium-zoom-overlay,.medium-zoom-image--opened')) closeZoomWhenReady = true;
   if (!$('#reserve').hidden && !$('#reserve').contains(event.target) && !current?.toggle.contains(event.target)) closeReservation();
-  if (!$('.account-menu')?.contains(event.target)) {
+  if (!$('.account-menu')?.contains(event.target) && !$('#saved-sheet').contains(event.target)) {
     const options = $('.account-options'); if (options) options.hidden = true;
     $('.account-avatar')?.setAttribute('aria-expanded', 'false');
     closeSavedLists();
@@ -925,4 +942,5 @@ $('#close-sheet').onclick = dismissSheet;
 sheet.oncancel = event => { event.preventDefault(); dismissSheet(); };
 $('#add-link').onclick = () => { commitLinks(); field('links').focus(); };
 phone.addEventListener('change', syncEditor);
-load(pageSpan.context);
+phone.addEventListener('change', () => closeSavedLists({restoreFocus: $('#saved-sheet').open}));
+load();

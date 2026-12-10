@@ -1194,3 +1194,35 @@ test('saved wishlists follow My wishlist in profile visual and keyboard order', 
   await page.keyboard.press('Enter');
   await expect(page.locator('#saved-status')).toContainText('No saved wishlists yet');
 });
+
+
+test('mobile saved lists use a scrolling sheet and restore profile focus', async ({page}) => {
+  test.skip(page.viewportSize().width > 600, 'Mobile sheet behavior');
+  await signIn(page);
+  let count = 2;
+  await page.route('**/api/saved-wishlists', route => route.fulfill({json: {wishlists: Array.from({length: count}, (_, i) => ({username: 'friend-' + i, name: 'Friend ' + i}))}}));
+  for (count of [2, 20]) {
+    await page.reload();
+    await openSavedWishlists(page);
+    await expect(page.locator('.account-options')).toBeHidden();
+    const sheet = page.getByRole('dialog', {name: 'Saved wishlists', exact: true});
+    await expect(sheet).toBeVisible();
+    await expect(page.locator('#saved-list a')).toHaveCount(count);
+    const panel = page.locator('#saved-wishlists');
+    const scrolls = await panel.evaluate(node => node.scrollHeight > node.clientHeight);
+    expect(scrolls).toBe(count === 20);
+    const before = await page.locator('#close-saved-sheet').boundingBox();
+    await panel.evaluate(node => { node.scrollTop = node.scrollHeight; });
+    const after = await page.locator('#close-saved-sheet').boundingBox();
+    expect(after.y).toBe(before.y);
+    await page.getByRole('button', {name: 'Close saved wishlists', exact: true}).click();
+    await expect(sheet).toBeHidden();
+    await expect(page.locator('.account-avatar')).toBeFocused();
+  }
+  await openSavedWishlists(page); await page.keyboard.press('Escape');
+  await expect(page.locator('#saved-sheet')).toBeHidden();
+  await expect(page.locator('.account-avatar')).toBeFocused();
+  await openSavedWishlists(page); await page.mouse.click(5, 5);
+  await expect(page.locator('#saved-sheet')).toBeHidden();
+  await expect(page.locator('.account-avatar')).toBeFocused();
+});
