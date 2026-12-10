@@ -89,3 +89,19 @@ def test_storage_validation_spans_and_metadata_edit_never_calls_storage(traced, 
     response = client.patch(f'/api/items/{item["id"]}',json={'title':'Changed'})
     assert response.status_code == 200 and len(response.json()['photos']) == 1
     assert 'private-name.png' not in ' '.join(span.to_json() for span in exporter.get_finished_spans())
+
+def test_wishlist_and_reservation_backend_trees(traced):
+    client, exporter = traced
+    item = client.post('/api/wishlists/Observe/items', json={'title': 'Gift'}).json()
+    client.cookies.clear()
+    for path, phases in [('/api/wishlists/Observe', {'wishlist.items', 'wishlist.links', 'wishlist.build_response', 'wishlist.photos'}),
+                         *[(f'/api/items/{item["id"]}/{verb}', {'reservation.acquire_lock', 'reservation.read', 'reservation.write', 'reservation.actor'}) for verb in ('reserve', 'release')]]:
+        exporter.clear()
+        headers = {'traceparent': '00-' + 'ab'*16 + '-' + 'cd'*8 + '-01'}
+        response = client.get(path, headers=headers) if 'wishlists' in path else client.post(path, headers=headers, json={'name':'Guest'})
+        assert response.status_code == 200
+        spans = exporter.get_finished_spans()
+        server = next(s for s in spans if s.kind.name == 'SERVER')
+        assert server.parent.span_id == int('cd'*8, 16)
+        phases_found = {s.name for s in spans if s.context.trace_id == int('ab'*16, 16) and s.parent}
+        assert phases | {'db.select', 'db.connect', 'db.commit'} <= phases_found

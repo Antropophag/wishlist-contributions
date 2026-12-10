@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from starlette.concurrency import run_in_threadpool
 from starlette.background import BackgroundTask
 
-from app.telemetry import RequestTelemetry, start_metrics, PROVIDER, ingest_browser, accept_browser_batch, operation, measured, TRACER, OPERATIONS
+from app.telemetry import PROPAGATOR, RequestTelemetry, start_metrics, PROVIDER, ingest_browser, accept_browser_batch, operation, measured, TRACER, OPERATIONS
 import psycopg
 from app.db import connect, guest, lookup, normalize, Postgres
 from app.storage import Store
@@ -114,6 +114,7 @@ def links_of(item_id: int, db) -> list[str]:
     return [row["url"] for row in db.execute("SELECT url FROM links WHERE item_id = ? ORDER BY id", (item_id,))]
 
 
+@measured("wishlist.photos")
 def photos_of(item_id, db):
     return [{"id": row["id"], "url": store.url(row["image_key"]), "preview": store.preview_url(row["image_key"])} for row in
             db.execute("SELECT * FROM item_images WHERE item_id = ? ORDER BY position, id", (item_id,))]
@@ -306,22 +307,27 @@ def logout(request: Request):
 
 @app.get("/api/wishlists/{username}")
 def wishlist(username: str, request: Request, db=Depends(get_db)):
-    owner = lookup(db, 'users', username)
-    if not owner:
-        raise HTTPException(404, "No wishlist")
-    viewer = session_user(request, db)
-    mine = bool(viewer and viewer["id"] == owner["id"])
-    rows = db.execute("SELECT items.*, guests.name AS reserved_by FROM items LEFT JOIN reservations ON reservations.item_id = items.id LEFT JOIN guests ON guests.id = reservations.guest_id WHERE owner_id = ? ORDER BY items.position, items.id", (owner["id"],)).fetchall()
-    item_links = {}
-    for link in db.execute("SELECT links.item_id, links.url FROM links JOIN items ON items.id = links.item_id WHERE items.owner_id = ? ORDER BY links.id", (owner["id"],)):
-        item_links.setdefault(link["item_id"], []).append(link["url"])
-    return {
-        "owner": {"username": owner["username"], "name": owner["display_name"], "avatar": owner["avatar"]},
-        "mine": mine,
-        "can_save": bool(viewer and not mine),
-        "saved": bool(viewer and db.execute("SELECT 1 FROM saved_wishlists WHERE user_id = ? AND owner_id = ?", (viewer["id"], owner["id"])).fetchone()),
-        "items": [item_json(row, mine, db, item_links.get(row["id"], []), row["reserved_by"] is not None, row["reserved_by"]) for row in rows],
-    }
+    with operation("wishlist.owner"):
+        owner = lookup(db, 'users', username)
+        if not owner:
+            raise HTTPException(404, "No wishlist")
+    with operation("wishlist.viewer"):
+        viewer = session_user(request, db)
+        mine = bool(viewer and viewer["id"] == owner["id"])
+    with operation("wishlist.items"):
+        rows = db.execute("SELECT items.*, guests.name AS reserved_by FROM items LEFT JOIN reservations ON reservations.item_id = items.id LEFT JOIN guests ON guests.id = reservations.guest_id WHERE owner_id = ? ORDER BY items.position, items.id", (owner["id"],)).fetchall()
+    with operation("wishlist.links"):
+        item_links = {}
+        for link in db.execute("SELECT links.item_id, links.url FROM links JOIN items ON items.id = links.item_id WHERE items.owner_id = ? ORDER BY links.id", (owner["id"],)):
+            item_links.setdefault(link["item_id"], []).append(link["url"])
+    with operation("wishlist.build_response"):
+        return {
+            "owner": {"username": owner["username"], "name": owner["display_name"], "avatar": owner["avatar"]},
+            "mine": mine,
+            "can_save": bool(viewer and not mine),
+            "saved": bool(viewer and db.execute("SELECT 1 FROM saved_wishlists WHERE user_id = ? AND owner_id = ?", (viewer["id"], owner["id"])).fetchone()),
+            "items": [item_json(row, mine, db, item_links.get(row["id"], []), row["reserved_by"] is not None, row["reserved_by"]) for row in rows],
+        }
 
 
 def require_user(request: Request, db):
@@ -552,6 +558,7 @@ def save_photos(item_id: int, body: PhotoOrder, request: Request, db=Depends(get
     return {"photos": result}
 
 
+@measured("reservation.actor")
 def reservation_name(request: Request, body: NameIn | None, db, item_id: int):
     item = db.execute("SELECT owner_id FROM items WHERE id = ?", (item_id,)).fetchone()
     if not item:
@@ -569,29 +576,35 @@ def reservation_name(request: Request, body: NameIn | None, db, item_id: int):
 @app.post("/api/items/{item_id}/reserve")
 def reserve(item_id: int, request: Request, body: NameIn | None = None, db=Depends(get_db)):
     # Serialize the read/insert decision across connections and processes.
-    db.execute("BEGIN IMMEDIATE")
+    with operation("reservation.acquire_lock"):
+        db.execute("BEGIN IMMEDIATE")
     try:
         person = guest(db, reservation_name(request, body, db, item_id))
     except ValueError:
         raise HTTPException(400, "Enter a name")
-    current = db.execute("SELECT guest_id FROM reservations WHERE item_id = ?", (item_id,)).fetchone()
+    with operation("reservation.read"):
+        current = db.execute("SELECT guest_id FROM reservations WHERE item_id = ?", (item_id,)).fetchone()
     if current and current["guest_id"] != person["id"]:
         raise HTTPException(409, "Already reserved")
     if not current:
-        db.execute("INSERT INTO reservations(item_id, guest_id) VALUES (?, ?)", (item_id, person["id"]))
+        with operation("reservation.write"):
+            db.execute("INSERT INTO reservations(item_id, guest_id) VALUES (?, ?)", (item_id, person["id"]))
     db.commit()
     return {"reserved": True, "name": person["name"]}
 
 
 @app.post("/api/items/{item_id}/release")
 def release(item_id: int, request: Request, body: NameIn | None = None, db=Depends(get_db)):
-    db.execute("BEGIN IMMEDIATE")
+    with operation("reservation.acquire_lock"):
+        db.execute("BEGIN IMMEDIATE")
     cleaned = " ".join(reservation_name(request, body, db, item_id).split())
     person = lookup(db, 'guests', cleaned)
-    current = db.execute("SELECT guest_id FROM reservations WHERE item_id = ?", (item_id,)).fetchone()
+    with operation("reservation.read"):
+        current = db.execute("SELECT guest_id FROM reservations WHERE item_id = ?", (item_id,)).fetchone()
     if not person or not current or current["guest_id"] != person["id"]:
         raise HTTPException(403, "Name does not match")
-    db.execute("DELETE FROM reservations WHERE item_id = ? AND guest_id = ?", (item_id, person["id"]))
+    with operation("reservation.write"):
+        db.execute("DELETE FROM reservations WHERE item_id = ? AND guest_id = ?", (item_id, person["id"]))
     db.commit()
     return {"reserved": False}
 
@@ -615,19 +628,28 @@ def media(key: str, request: Request, preview: bool = False):
     return FileResponse(path, media_type='image/webp' if preview and store.optimizer else store.content_type(key), headers=headers)
 
 
+DOCUMENT = (ROOT / "static" / "index.html").read_text()
+
+
+def document_response():
+    carrier = {}
+    PROPAGATOR.inject(carrier)
+    return HTMLResponse(DOCUMENT.replace('__DOCUMENT_TRACEPARENT__', carrier.get('traceparent', '')), headers={"Cache-Control": "no-store"})
+
+
 @app.get("/")
 def root(request: Request, db=Depends(get_db)):
     user = session_user(request, db)
     if user:
         return RedirectResponse(f"/{quote(user['username'], safe='')}")
-    return FileResponse(ROOT / "static" / "index.html")
+    return document_response()
 
 
 @app.get("/{username}")
 def page(username: str):
     if username in {"login", "api", "media", "static"}:
         raise HTTPException(404)
-    return FileResponse(ROOT / "static" / "index.html")
+    return document_response()
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

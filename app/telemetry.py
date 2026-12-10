@@ -1,4 +1,5 @@
 """Bounded, content-free OTel spans; private pull metrics, never a public OTLP proxy."""
+from contextvars import ContextVar
 import functools
 import logging
 import os
@@ -40,8 +41,13 @@ LOG.setLevel(logging.INFO)
 if not LOG.handlers:
     LOG.addHandler(logging.StreamHandler())
 
+_inventory_read = ContextVar('inventory_read', default=False)
+
 @contextmanager
 def operation(name):
+    if _inventory_read.get():
+        yield None
+        return
     started = time.perf_counter(); outcome = 'ok'
     with TRACER.start_as_current_span(name, record_exception=False, set_status_on_exception=False) as span:
         try:
@@ -77,6 +83,7 @@ class Inventory:
     def collect(self):
         success = GaugeMetricFamily('wishlist_inventory_scrape_success', 'Whether authoritative inventory counts were read')
         counts = []
+        token = _inventory_read.set(True)
         try:
             from app.db import connect, normalize
             import psycopg
@@ -91,6 +98,8 @@ class Inventory:
             success.add_metric([], 1)
         except (sqlite3.Error, psycopg.Error):
             success.add_metric([], 0)
+        finally:
+            _inventory_read.reset(token)
         yield success
         for table, count in counts if len(counts) == 6 else []:
             gauge = GaugeMetricFamily('wishlist_' + table, 'Current authoritative ' + table + ' count')
