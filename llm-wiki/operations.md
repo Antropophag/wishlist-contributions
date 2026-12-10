@@ -190,3 +190,5 @@ image-optimizer contracts и Python/npm dependency audits — успешно.
 PR #2 follow-up: injected SQLite commit failures reproduced false HTTP 200 on
 both bookmark mutations. Explicit pre-response commits fix this; both regression
 cases pass.
+PostgreSQL integration also imports a source table with reversed owner_id/user_id
+column order, validating the existing named COPY/SELECT mapping.

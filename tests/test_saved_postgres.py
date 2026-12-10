@@ -12,8 +12,9 @@ from app.db import connect
 from migrations.import_wishlist import transfer
 
 
-@pytest.mark.parametrize('legacy', [False, True])
-def test_saved_wishlist_postgres_import_and_startup(tmp_path, monkeypatch, legacy):
+@pytest.mark.parametrize('source_schema', ['current', 'legacy', 'reordered'])
+def test_saved_wishlist_postgres_import_and_startup(tmp_path, monkeypatch, source_schema):
+    legacy = source_schema == 'legacy'
     url = os.getenv('WISHLIST_TEST_POSTGRES_URL')
     if not url:
         pytest.skip('Set WISHLIST_TEST_POSTGRES_URL for isolated PostgreSQL coverage')
@@ -28,6 +29,9 @@ def test_saved_wishlist_postgres_import_and_startup(tmp_path, monkeypatch, legac
         if legacy:
             source.execute('DROP TABLE saved_wishlists')
         else:
+            if source_schema == 'reordered':
+                source.execute('DROP TABLE saved_wishlists')
+                source.execute('CREATE TABLE saved_wishlists (owner_id INTEGER NOT NULL REFERENCES users(id), user_id INTEGER NOT NULL REFERENCES users(id), PRIMARY KEY(user_id, owner_id))')
             source.execute('INSERT INTO saved_wishlists(user_id, owner_id) VALUES (1, 2)')
         source.commit()
         source.close()
