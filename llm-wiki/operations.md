@@ -163,3 +163,5 @@ trace не обязательно сохранится; queue/sampling могу�
 
 Исторические traces могут уйти по retention. Репозиторные обезличенные evidence
 нужны именно поэтому; не обещать вечную доступность trace по ID.
+
+See [slow wishlist and reservation diagnosis](../OBSERVABILITY.md#slow-wishlist-or-reservation) for the browser trace boundaries and Tempo queries.

@@ -57,3 +57,9 @@ normal traffic10%. Very late spans can miss an earlier decision; a healthy
 exporter/Argo state does not prove delivery or complete trace coverage. Native
 OS clipboard access and production user Authentik sessions are not exercised by
 fixture-based browser tests.
+
+### Slow wishlist or reservation
+
+In Grafana Explore, select Tempo and run `{ resource.service.name = "wishlist-browser" && name = "browser.wishlist.load" && duration > 1s }` or `{ resource.service.name = "wishlist-browser" && name = "browser.reservation" }`. Open a trace and expand by start time. Initial list load is a child of browser.page; it ends after the cards are inserted, not after paint or image decode. Compare fetch (response headers), wishlist.json (remaining body and parsing), render (DOM construction), and resource/image timing. Account lookup runs concurrently.
+
+For a toggle, compare browser.account.wait (time still waiting for identity at click), reserve/release POST and its backend children, then the nested list refresh. Guests get separate traces for opening the prompt and submitting: time spent choosing a name is not application latency. Telemetry uses route templates, never guest names or list content.

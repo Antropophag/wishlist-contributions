@@ -323,12 +323,13 @@ function dismissIsland() {
   delete $('#save-progress').dataset.open;
   progressTimers.push(setTimeout(hideIsland, 350));
 }
-async function load() {
+async function load(parent = null) {
   hideOwnerTip();
   const version = ++loadVersion;
   $('#empty').hidden = true; $('#retry').hidden = true;
   // Public lists must remain readable even if the separate account request fails.
-  accountRequest = fetch('/api/me').then(response => { if (!response.ok) throw new Error(); return response.json(); })
+  const list = username ? beginSpan('browser.wishlist.load', parent, {route:'/{username}'}) : null;
+  accountRequest = fetch('/api/me', {}, list?.context || parent).then(response => { if (!response.ok) throw new Error(); return response.json(); })
     .then(data => { if (version === loadVersion) setAccount(data.user); return data.user; }).catch(() => undefined);
   if (!username) {
     $('#empty').hidden = false; $('#empty').textContent = 'Open a list at /username, or sign in.';
@@ -341,31 +342,37 @@ async function load() {
     return;
   }
   try {
-    const response = await fetch('/api/wishlists/' + encodeURIComponent(username));
+    const response = await fetch('/api/wishlists/' + encodeURIComponent(username), {}, list.context);
     if (version !== loadVersion) return;
     if (response.status === 404) {
       $('#items').replaceChildren(); form.hidden = true; syncEditor();
       $('#empty').hidden = false; $('#empty').textContent = 'This wishlist does not exist yet.'; return;
     }
     if (!response.ok) throw new Error();
-    const data = await response.json();
+    const decode = beginSpan('browser.wishlist.json', list.context);
+    let data;
+    try { data = await response.json(); } finally { decode.end(); }
     if (version !== loadVersion) return;
-    document.title = data.owner.username + ' / Wishlist';
-    $('#owner-name').textContent = data.owner.name || data.owner.username;
-    form.hidden = !data.mine; syncEditor();
-    for (const figure of document.querySelectorAll('#items .drawing')) forgetGallery(figure);
-    $('#items').replaceChildren(...data.items.map(card));
-    if (!data.items.length) {
-      $('#empty').hidden = false; $('#empty').textContent = data.mine ? 'The list is empty. Add your first gift.' : 'Nothing here yet.';
-    }
-    ensureZoom();
+    const render = beginSpan('browser.render', list.context);
+    try {
+      document.title = data.owner.username + ' / Wishlist';
+      $('#owner-name').textContent = data.owner.name || data.owner.username;
+      form.hidden = !data.mine; syncEditor();
+      for (const figure of document.querySelectorAll('#items .drawing')) forgetGallery(figure);
+      $('#items').replaceChildren(...data.items.map(card));
+      if (!data.items.length) {
+        $('#empty').hidden = false; $('#empty').textContent = data.mine ? 'The list is empty. Add your first gift.' : 'Nothing here yet.';
+      }
+      ensureZoom();
+    } finally { render.end(); }
   } catch {
+    list.end({error:true});
     if (version !== loadVersion) return;
     $('#empty').hidden = false; $('#empty').textContent = 'Could not load the wishlist. Check your connection and try again.';
     $('#retry').hidden = false;
-  }
+  } finally { list.end(); }
 }
-$('#retry').onclick = load;
+$('#retry').onclick = () => load();
 function closeReservation(focus = false) {
   $('#reserve').hidden = true;
   if (focus && current?.toggle.isConnected) current.toggle.focus();
@@ -374,12 +381,16 @@ const guestNameKey = 'wishlist.lastGuestReservationName';
 async function openReservation(item, toggle) {
   if (reservationBusy) return;
   reservationBusy = true;
+  const action = beginSpan('browser.reservation');
+  const wait = beginSpan('browser.account.wait', action.context);
   const user = await accountRequest;
+  wait.end({error:user === undefined});
   reservationBusy = false;
   if (user === undefined) {
+    action.end({error:true});
     showNotice('Could not check your account. Reload the page and try again.'); return;
   }
-  if (user) { await saveReservation(item, toggle); return; }
+  if (user) { await saveReservation(item, toggle, undefined, action); return; }
   current = {item, toggle}; $('#reserve-form').reset(); $('#name-error').textContent = '';
   if (!item.reserved) {
     try { $('#name').value = (localStorage.getItem(guestNameKey) || '').slice(0, $('#name').maxLength); }
@@ -387,7 +398,7 @@ async function openReservation(item, toggle) {
   }
   $('#reservation-heading').textContent = item.reserved ? 'Release gift' : 'Reserve gift';
   $('#name-hint').textContent = item.reserved ? 'Use the same name.' : 'Names are unique. Use a name that is yours.';
-  $('#reserve').hidden = false; placeReserve(); $('#name').focus();
+  $('#reserve').hidden = false; placeReserve(); $('#name').focus(); action.end();
 }
 const ownerTip = $('#owner-tip'); let tipAnchor = null;
 function hideOwnerTip() {
@@ -412,8 +423,9 @@ function placeReserve() {
 addEventListener('resize', placeReserve); addEventListener('scroll', placeReserve, true);
 window.visualViewport?.addEventListener('resize', placeReserve);
 window.visualViewport?.addEventListener('scroll', placeReserve);
-async function saveReservation(item, toggle, name) {
+async function saveReservation(item, toggle, name, action) {
   if (reservationBusy) return;
+  action ??= beginSpan('browser.reservation');
   const signedIn = name === undefined;
   const button = $('#reserve-form').querySelector('button');
   const reportError = message => {
@@ -426,8 +438,9 @@ async function saveReservation(item, toggle, name) {
     const response = await fetch('/api/items/' + item.id + '/' + (item.reserved ? 'release' : 'reserve'), {
       method: 'POST', headers: {'content-type': 'application/json'},
       body: signedIn ? undefined : JSON.stringify({name})
-    });
+    }, action.context);
     if (!response.ok) {
+      action.end({error:true, status:response.status});
       reportError(response.status === 409 ? 'This gift is already reserved. Reload the page for its current status.' : response.status === 403 ? (signedIn ? 'This gift was reserved by someone else.' : 'The name does not match the reservation.') : 'Could not save. Please try again.');
       return;
     }
@@ -435,10 +448,10 @@ async function saveReservation(item, toggle, name) {
     if (!signedIn && result.reserved && !item.reserved) {
       try { localStorage.setItem(guestNameKey, name); } catch { /* The reservation already succeeded. */ }
     }
-    closeReservation(); await load();
+    closeReservation(); await load(action.context);
     document.querySelector(`.gift[data-id="${item.id}"] .reservation-switch`)?.focus();
-  } catch { reportError('Connection failed. Please try again.'); }
-  finally { reservationBusy = false; button.disabled = false; toggle.disabled = false; }
+  } catch { action.end({error:true}); reportError('Connection failed. Please try again.'); }
+  finally { action.end(); reservationBusy = false; button.disabled = false; toggle.disabled = false; }
 }
 $('#reserve-form').onsubmit = async event => {
   event.preventDefault(); if (reservationBusy || !current) return;
@@ -832,4 +845,4 @@ $('#close-sheet').onclick = dismissSheet;
 sheet.oncancel = event => { event.preventDefault(); dismissSheet(); };
 $('#add-link').onclick = () => { commitLinks(); field('links').focus(); };
 phone.addEventListener('change', syncEditor);
-load();
+load(pageSpan.context);

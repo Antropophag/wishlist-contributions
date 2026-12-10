@@ -594,7 +594,7 @@ app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
 class BrowserSpan(BaseModel):
     model_config = {"extra": "forbid"}
-    name: Literal['browser.save','browser.fetch','browser.upload','browser.render','browser.page','browser.resource','browser.image.load','browser.image.decode']
+    name: Literal['browser.save','browser.fetch','browser.upload','browser.render','browser.wishlist.load','browser.wishlist.json','browser.reservation','browser.account.wait','browser.page','browser.resource','browser.image.load','browser.image.decode']
     trace_id: str = Field(pattern=r'^[0-9a-f]{32}$')
     span_id: str = Field(pattern=r'^[0-9a-f]{16}$')
     parent_id: str | None = Field(default=None, pattern=r'^[0-9a-f]{16}$')

@@ -1034,3 +1034,22 @@ test('mobile edit opens at the header without moving focus into the keyboard', a
   await expect(page.locator('#editor-sheet')).toHaveJSProperty('scrollTop',0);
   await close.click(); await expect(page.locator('#editor-sheet')).toBeHidden();
 });
+
+test('wishlist open and reservation refresh propagate separate interaction traces', async ({page}) => {
+  const owner = await signIn(page); await addGift(page, 'Trace fixture');
+  await page.context().clearCookies();
+  const spans = [];
+  page.on('request', req => {
+    if (req.url().endsWith('/api/telemetry/traces')) spans.push(...req.postDataJSON().spans);
+  });
+  await page.goto('/' + owner);
+  await reserve(page, 'Trace guest');
+  await expect(page.getByRole('switch')).toHaveAttribute('aria-checked','true');
+  await expect.poll(() => spans.some(s => s.route.endsWith('/reserve') && s.name === 'browser.fetch')).toBe(true);
+  const post = spans.find(s => s.route.endsWith('/reserve') && s.name === 'browser.fetch');
+  const action = spans.find(s => s.span_id === post.parent_id);
+  expect(action.name).toBe('browser.reservation');
+  expect(spans.some(s => s.name === 'browser.wishlist.load' && s.parent_id === action.span_id)).toBe(true);
+  const open = spans.find(s => s.name === 'browser.wishlist.load' && s.trace_id !== action.trace_id);
+  for (const name of ['browser.wishlist.json','browser.render']) expect(spans.some(s => s.name === name && s.parent_id === open.span_id)).toBe(true);
+});
