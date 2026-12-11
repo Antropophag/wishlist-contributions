@@ -338,17 +338,29 @@ test('signed-in reservation toggle uses username without a name dialog and prote
   const otherContext = await browser.newContext(); const other = await otherContext.newPage();
   const username = await signIn(other); await other.goto('/' + owner);
   const toggle = other.getByRole('switch');
+  let reserveRequests = 0;
+  await other.route('**/api/items/' + id + '/reserve', async route => {
+    reserveRequests++;
+    // The final reserve must reach the server before the owner reloads.
+    if (reserveRequests === 2) await new Promise(resolve => setTimeout(resolve, 250));
+    await route.continue();
+  });
   const [response] = await Promise.all([
     other.waitForResponse(response => response.url().endsWith('/api/items/' + id + '/reserve')),
     toggle.click(),
   ]);
   expect(await response.json()).toEqual({reserved: true, name: username});
   await expect(other.getByRole('dialog')).toBeHidden();
+  await expect(toggle).toBeEnabled();
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
   await other.reload(); await toggle.click();
+  await expect(toggle).toBeEnabled();
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
   await expect(other.getByRole('dialog')).toBeHidden();
-  await toggle.click(); await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await toggle.click();
+  await expect(toggle).toBeEnabled();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  expect(reserveRequests).toBe(2);
   expect((await (await other.request.get('/api/wishlists/' + owner)).json()).items[0]).not.toHaveProperty('reserved_by');
   await page.reload();
   const details = page.getByRole('button', {name: /^Reservation details:/});
@@ -380,6 +392,7 @@ test('signed-in toggle updates before account lookup and POST completion and rec
   await page.getByRole('switch').click();
   await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('switch').click();
+  await expect(page.getByRole('switch')).toBeEnabled();
   await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByRole('dialog')).toBeHidden();
 });

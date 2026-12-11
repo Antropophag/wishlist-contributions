@@ -213,3 +213,11 @@ and asserts that the switch is disabled while its response is pending. A counter
 must equal one when the reservation helper returns. Pointing the route at the
 second item makes the test fail, so missing the intended injection cannot pass
 silently. The second confirmation intentionally uses the normal response path.
+CI run 48744686566 exposed the same assumption in the separate signed-in flow:
+the owner page could reload before the final reserve POST reached the server,
+so reservation details were absent. This is reproduced by delaying that exact
+item's second reserve request by 250ms. The scenario now waits for each mutation
+to settle before reloading or reading another account's view. The dedicated
+optimistic-UI test still asserts the immediate state before releasing its gate,
+then waits for its final release before ending. Guest persistence, signed-in
+persistence and optimistic recovery passed 36 repeated checks across all profiles.
