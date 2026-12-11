@@ -194,3 +194,5 @@ PostgreSQL integration also imports a source table with reversed owner_id/user_i
 column order, validating the existing named COPY/SELECT mapping.
 
 See [slow wishlist and reservation diagnosis](../OBSERVABILITY.md#slow-wishlist-or-reservation) for the browser trace boundaries and Tempo queries.
+
+PostgreSQL startup applies additive schema migrations before serving traffic. Pool warm-up alone is not sufficient; request-scoped connections intentionally skip initialization.
