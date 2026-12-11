@@ -195,6 +195,8 @@ column order, validating the existing named COPY/SELECT mapping.
 
 See [slow wishlist and reservation diagnosis](../OBSERVABILITY.md#slow-wishlist-or-reservation) for the browser trace boundaries and Tempo queries.
 
+PostgreSQL startup applies additive schema migrations before serving traffic. Pool warm-up alone is not sufficient; request-scoped connections intentionally skip initialization.
+
 ### Reservation regression synchronization (2026-12-11)
 
 Main CI run 48728513417 blocked release 48729058467 because the guest-name test
@@ -211,7 +213,7 @@ The delayed scenario failed before the wait and passed afterward. Three related
 scenarios passed three times in each of four browser profiles (36 checks).
 The delayed-response route targets the first created item ID, requires POST,
 and asserts that the switch is disabled while its response is pending. A counter
-must equal one when the reservation helper returns. Pointing the route at the
+must equal one before the page reloads. Pointing the route at the
 second item makes the test fail, so missing the intended injection cannot pass
 silently. The second confirmation intentionally uses the normal response path.
 CI run 48744686566 exposed the same assumption in the separate signed-in flow:

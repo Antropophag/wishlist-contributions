@@ -40,8 +40,13 @@ def test_saved_wishlist_postgres_import_and_startup(tmp_path, monkeypatch, sourc
             with psycopg.connect(scoped_url) as raw:
                 raw.execute('DROP TABLE saved_wishlists')
         monkeypatch.setenv('WISHLIST_DATABASE_URL', scoped_url)
+        from fastapi.testclient import TestClient
+        from app.main import app
         for _ in range(2):
-            target = connect(Path('unused'))
+            with TestClient(app) as visitor:
+                response = visitor.get('/api/wishlists/Bob')
+                assert response.status_code == 200 and response.json()['saved'] is False
+            target = connect(Path('unused'), initialize=False)
             assert target.execute('SELECT COUNT(*) FROM users').fetchone()[0] == 2
             assert target.execute('SELECT COUNT(*) FROM saved_wishlists').fetchone()[0] == (0 if legacy else 1)
             target.close()

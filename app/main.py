@@ -47,10 +47,10 @@ DATABASE_PATH = DATA / "wishlist.sqlite"
 async def lifespan(app):
     logging.getLogger("uvicorn.access").disabled = True  # Sanitized, trace-correlated summaries replace raw URL/query logs.
     if os.getenv("WISHLIST_DATABASE_URL"):
-        # Pay the initial TLS/authentication cost before serving the first visitor.
-        def warm_database():
-            connect(DATABASE_PATH, initialize=False).close()
-        await run_in_threadpool(warm_database)
+        # Apply additive schema migrations before accepting any requests.
+        def initialize_database():
+            connect(DATABASE_PATH, initialize=True).close()
+        await run_in_threadpool(initialize_database)
     metrics = start_metrics(DATABASE_PATH)
     try:
         yield
