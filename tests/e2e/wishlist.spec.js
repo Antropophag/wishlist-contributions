@@ -265,7 +265,7 @@ test('reservation network error is retryable, and stale reservations report a co
   await signIn(page); const gift = await addGift(page);
   const id = await gift.getAttribute('data-id');
   await page.context().clearCookies(); await page.reload();
-  await page.route('**/api/items/*/reserve', async route => { await gate; await route.abort('failed'); }, {times: 1});
+  await page.route('**/api/items/*/reserve', route => route.abort('failed'), {times: 1});
   await reserve(page, 'Guest');
   await expect(page.locator('#name-error')).toContainText('Connection failed');
   await expect(page.getByRole('textbox', {name: 'Reserve gift', exact: true})).toHaveValue('Guest');
