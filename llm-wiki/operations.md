@@ -203,9 +203,10 @@ was consumed. Its WebKit trace recorded the POST starting at 11413.358ms, reload
 at 11442.385ms, and `Load request cancelled`; the remembered name was still empty.
 The reserve test helper now waits for the switch to be re-enabled after the
 request settles, including error paths. Callers still assert success or failure.
-The guest-name scenario delays the first response by 250ms to expose this race
-and waits for the second confirmation to settle as well. This delay is fault
-injection, not a production behavior change or a latency measurement.
+The guest-name scenario holds the first response behind an explicit gate while
+asserting the optimistic checked/disabled state, then releases it and waits for
+settlement before reloading. The second confirmation also waits for settlement.
+This gate is fault injection, not a production change or a latency measurement.
 The delayed scenario failed before the wait and passed afterward. Three related
 scenarios passed three times in each of four browser profiles (36 checks).
 The delayed-response route targets the first created item ID, requires POST,

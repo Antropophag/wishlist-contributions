@@ -106,23 +106,33 @@ test('guest reservation remembers the name but still requires confirmation on th
     itemIds.push((await response.json()).id);
   }
   await page.context().clearCookies(); await page.reload();
-  // Keep the response pending long enough to expose optimistic-state reloads.
+  let releaseResponse;
+  const gate = new Promise(resolve => { releaseResponse = resolve; });
   let delayedResponses = 0;
   await page.route('**/api/items/' + itemIds[0] + '/reserve', async route => {
     expect(route.request().method()).toBe('POST');
     const response = await route.fetch();
-    await expect(page.getByRole('switch').first()).toBeDisabled();
-    await new Promise(resolve => setTimeout(resolve, 250));
+    await gate;
     delayedResponses++;
     await route.fulfill({response});
   }, {times: 1});
-  await reserve(page, 'Маша');
+  const first = page.getByRole('switch').first();
+  try {
+    // Submit without the settlement-waiting helper while this test holds the response.
+    await first.click();
+    await page.getByRole('textbox', {name: 'Reserve gift', exact: true}).fill('Maya');
+    await page.getByRole('button', {name: 'Confirm', exact: true}).click();
+    await expect(first).toHaveAttribute('aria-checked', 'true');
+    await expect(first).toBeDisabled();
+  } finally { releaseResponse(); }
+  // The optimistic paint precedes acknowledgement and saving the guest name.
+  await expect(first).toBeEnabled();
   expect(delayedResponses).toBe(1);
-  await expect(page.getByRole('switch').first()).toHaveAttribute('aria-checked', 'true');
   await page.reload();
+  await expect(first).toHaveAttribute('aria-checked', 'true');
   const second = page.getByRole('switch').nth(1);
   await second.click();
-  await expect(page.getByRole('textbox', {name:'Reserve gift'})).toHaveValue('Маша');
+  await expect(page.getByRole('textbox', {name:'Reserve gift'})).toHaveValue('Maya');
   await expect(second).toHaveAttribute('aria-checked', 'false');
   await page.getByRole('button', {name:'Confirm'}).click();
   await expect(second).toBeEnabled();
