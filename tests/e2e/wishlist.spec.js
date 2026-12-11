@@ -40,6 +40,8 @@ async function reserve(page, name) {
   await page.getByRole('switch').first().click();
   await page.getByRole('textbox', {name: /Reserve gift|Release gift/}).fill(name);
   await page.getByRole('button', {name: 'Confirm', exact: true}).click();
+  // aria-checked changes optimistically; enabled means the request has settled.
+  await expect(page.getByRole('switch').first()).toBeEnabled();
 }
 
 test('OIDC login, empty list, reload, own list link and logout', async ({page}) => {
@@ -101,6 +103,12 @@ test('guest reservation remembers the name but still requires confirmation on th
     expect((await page.request.post('/api/wishlists/' + owner + '/items', {data: {title}})).ok()).toBe(true);
   }
   await page.context().clearCookies(); await page.reload();
+  // Keep the response pending long enough to expose optimistic-state reloads.
+  await page.route('**/api/items/*/reserve', async route => {
+    const response = await route.fetch();
+    await new Promise(resolve => setTimeout(resolve, 250));
+    await route.fulfill({response});
+  }, {times: 1});
   await reserve(page, 'Маша');
   await expect(page.getByRole('switch').first()).toHaveAttribute('aria-checked', 'true');
   await page.reload();
@@ -109,6 +117,7 @@ test('guest reservation remembers the name but still requires confirmation on th
   await expect(page.getByRole('textbox', {name:'Reserve gift'})).toHaveValue('Маша');
   await expect(second).toHaveAttribute('aria-checked', 'false');
   await page.getByRole('button', {name:'Confirm'}).click();
+  await expect(second).toBeEnabled();
   await expect(second).toHaveAttribute('aria-checked', 'true');
 });
 
