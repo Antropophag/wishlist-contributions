@@ -101,12 +101,26 @@ test('guest reservation remembers the name but still requires confirmation on th
     expect((await page.request.post('/api/wishlists/' + owner + '/items', {data: {title}})).ok()).toBe(true);
   }
   await page.context().clearCookies(); await page.reload();
-  await reserve(page, 'Маша');
-  await expect(page.getByRole('switch').first()).toHaveAttribute('aria-checked', 'true');
+  let releaseResponse;
+  const gate = new Promise(resolve => { releaseResponse = resolve; });
+  await page.route('**/api/items/*/reserve', async route => {
+    const response = await route.fetch();
+    await gate;
+    await route.fulfill({response});
+  }, {times: 1});
+  const first = page.getByRole('switch').first();
+  try {
+    await reserve(page, 'Maya');
+    await expect(first).toHaveAttribute('aria-checked', 'true');
+    await expect(first).toBeDisabled();
+  } finally { releaseResponse(); }
+  // The optimistic paint precedes acknowledgement and saving the guest name.
+  await expect(first).toBeEnabled();
   await page.reload();
+  await expect(first).toHaveAttribute('aria-checked', 'true');
   const second = page.getByRole('switch').nth(1);
   await second.click();
-  await expect(page.getByRole('textbox', {name:'Reserve gift'})).toHaveValue('Маша');
+  await expect(page.getByRole('textbox', {name:'Reserve gift'})).toHaveValue('Maya');
   await expect(second).toHaveAttribute('aria-checked', 'false');
   await page.getByRole('button', {name:'Confirm'}).click();
   await expect(second).toHaveAttribute('aria-checked', 'true');
