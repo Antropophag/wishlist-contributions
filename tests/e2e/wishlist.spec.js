@@ -99,17 +99,25 @@ test('create with photo, price and all link badges; zoom; edit; cancel; remove p
 
 test('guest reservation remembers the name but still requires confirmation on the next gift', async ({page}) => {
   const owner = await signIn(page);
+  const itemIds = [];
   for (const title of ['First', 'Second']) {
-    expect((await page.request.post('/api/wishlists/' + owner + '/items', {data: {title}})).ok()).toBe(true);
+    const response = await page.request.post('/api/wishlists/' + owner + '/items', {data: {title}});
+    expect(response.ok()).toBe(true);
+    itemIds.push((await response.json()).id);
   }
   await page.context().clearCookies(); await page.reload();
   // Keep the response pending long enough to expose optimistic-state reloads.
-  await page.route('**/api/items/*/reserve', async route => {
+  let delayedResponses = 0;
+  await page.route('**/api/items/' + itemIds[0] + '/reserve', async route => {
+    expect(route.request().method()).toBe('POST');
     const response = await route.fetch();
+    await expect(page.getByRole('switch').first()).toBeDisabled();
     await new Promise(resolve => setTimeout(resolve, 250));
+    delayedResponses++;
     await route.fulfill({response});
   }, {times: 1});
   await reserve(page, 'Маша');
+  expect(delayedResponses).toBe(1);
   await expect(page.getByRole('switch').first()).toHaveAttribute('aria-checked', 'true');
   await page.reload();
   const second = page.getByRole('switch').nth(1);

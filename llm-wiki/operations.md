@@ -208,3 +208,8 @@ and waits for the second confirmation to settle as well. This delay is fault
 injection, not a production behavior change or a latency measurement.
 The delayed scenario failed before the wait and passed afterward. Three related
 scenarios passed three times in each of four browser profiles (36 checks).
+The delayed-response route targets the first created item ID, requires POST,
+and asserts that the switch is disabled while its response is pending. A counter
+must equal one when the reservation helper returns. Pointing the route at the
+second item makes the test fail, so missing the intended injection cannot pass
+silently. The second confirmation intentionally uses the normal response path.
